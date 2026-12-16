@@ -1173,7 +1173,7 @@ export default function App() {
           if(canPlace(chair,room))placed.push(chair);
         }
         if(template.kind==='dining-table'){
-          const chairGap=.48;const chairSpots=[[accepted.x-accepted.width/2-chairGap,accepted.z,90],[accepted.x+accepted.width/2+chairGap,accepted.z,90],[accepted.x,accepted.z-accepted.depth/2-chairGap,0],[accepted.x,accepted.z+accepted.depth/2+chairGap,0]];
+          const chairGap=.55;const chairSpots=[[accepted.x-accepted.width/2-chairGap,accepted.z,90],[accepted.x+accepted.width/2+chairGap,accepted.z,90],[accepted.x,accepted.z-accepted.depth/2-chairGap,0],[accepted.x,accepted.z+accepted.depth/2+chairGap,0]];
           for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
         }
         if(template.kind==='bed'){
