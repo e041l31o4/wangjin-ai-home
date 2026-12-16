@@ -689,7 +689,8 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const furnitureMeshes:THREE.Mesh[]=[];
     if(styleMode==='furnished'){
       for(const item of furnitureItems){
-        const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.78});
+        const bathroomFixture=item.kind==='box'&&['馬桶','洗手台','淋浴區'].some(label=>item.name.includes(label));
+        const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.78,transparent:bathroomFixture,opacity:bathroomFixture?.06:1,depthWrite:!bathroomFixture});
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),material);
         mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;mesh.userData.rotation=item.rotation;scene.add(mesh);
         const addDetail=(w:number,h:number,d:number,x:number,y:number,z:number,color:string)=>{
@@ -779,6 +780,30 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           // Two-burner hob on the opposite side.
           addDetail(w*.28,.018,d*.25,w*.25,h*.53,0,'#333b40');
           for(const x of [w*.19,w*.31])addCylinder(.055,.055,.012,x,h*.548,-d*.02,'#aeb4b6');
+        }else if(kind==='box'&&item.name.includes('馬桶')){
+          // Compact ceramic toilet: pedestal, oval bowl, seat ring and cistern.
+          addCylinder(w*.25,w*.3,h*.38,0,-h*.22,-d*.04,'#e8edef');
+          const bowl=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),new THREE.MeshStandardMaterial({color:'#f7f8f8',roughness:.28}));
+          bowl.scale.set(w*.49,h*.19,d*.42);bowl.position.set(0,h*.02,d*.12);mesh.add(bowl);
+          addDetail(w*.76,.035,d*.72,0,h*.18,-d*.22,'#f4f6f6');
+          addDetail(w*.7,h*.36,d*.18,0,h*.29,-d*.38,'#e9eeee');
+          addDetail(w*.56,.018,d*.13,0,h*.48,-d*.38,'#cbd4d7');
+        }else if(kind==='box'&&item.name.includes('洗手台')){
+          // Vanity cabinet with ceramic basin, mixer tap and visible drain.
+          addDetail(w*.94,h*.68,d*.88,0,-h*.12,0,'#c7b8a6');
+          addDetail(w*1.02,.075,d*1.02,0,h*.34,0,'#f2f4f4');
+          addDetail(w*.58,.025,d*.58,0,h*.405,d*.02,'#d8e1e3');
+          addDetail(w*.12,.012,d*.12,0,h*.423,d*.02,'#87969b');
+          addCylinder(.018,.018,h*.17,0,h*.52,-d*.28,'#9ba8ad');
+          addCylinder(.045,.045,.025,0,h*.6,-d*.28,'#aeb9bd');
+        }else if(kind==='box'&&item.name.includes('淋浴區')){
+          // Shower pan, slim framed glass screen and shower hardware.
+          addDetail(w,.035,d,'#b9d4df' as any,0,0,0,'#b9d4df');
+          addDetail(w*.035,h*1.9,.025,-w*.46,h*.95,d*.05,'#9baeb5');
+          addDetail(.018,h*1.9,.025,-w*.46,h*.95,-d*.48,'#9baeb5');
+          addDetail(w*.92,h*1.86,.012,0,h*.93,-d*.48,'#b8d5df');
+          addCylinder(.025,.025,h*.55,w*.32,h*.65,d*.3,'#8b9ba1');
+          addDetail(.22,.025,.035,w*.32,h*.9,d*.3,'#a9b7bc');
         }else if(kind==='fridge'){
           // Freestanding refrigerator with split doors, freezer seam and recessed handles.
           addDetail(w*.96,h*.98,d*.94,0,0,0,'#d9dfe1');
