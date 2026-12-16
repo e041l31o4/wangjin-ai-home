@@ -1167,6 +1167,19 @@ export default function App() {
         if(gap>.04&&gap<.75)warnings.push(`${item.name} 與 ${other.name}：估算通行淨寬僅 ${gap.toFixed(2)}m（建議至少 0.75m）`);
       }
     });
+    rooms.filter(room=>(room.type??inferRoomType(room.name))==='bedroom').forEach(room=>{
+      const prefix='智慧配置｜'+room.name+'｜';
+      const bed=furnitureItems.find(item=>item.name===prefix+'雙人床'||item.name===prefix+'標準雙人床（小坪數）');
+      const wardrobe=furnitureItems.find(item=>item.name===prefix+'衣櫃');
+      if(bed&&wardrobe){
+        const gap=furnitureDistance(bed,wardrobe);
+        if(gap<.55)warnings.push(`${room.name}：床與衣櫃間距僅 ${gap.toFixed(2)}m，建議保留至少 0.55m`);
+        else if(gap>2.2)warnings.push(`${room.name}：衣櫃距離床組較遠（${gap.toFixed(2)}m），可考慮重新安排臥室動線`);
+        const angle=wardrobe.rotation*Math.PI/180;
+        const facing=(Math.sin(angle)*(bed.x-wardrobe.x)+Math.cos(angle)*(bed.z-wardrobe.z))/(Math.hypot(bed.x-wardrobe.x,bed.z-wardrobe.z)||1);
+        if(facing<.15)warnings.push(`${room.name}：衣櫃正面未朝向床組，請確認開櫃方向與使用動線`);
+      }
+    });
     rooms.forEach(room=>{
       const side=room.doorSide??'north',offset=room.doorOffset??.5;
       const horizontal=side==='north'||side==='south';
