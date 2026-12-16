@@ -103,3 +103,8 @@
 
 .layout-report{margin:12px 0;padding:12px;border:1px solid #d9c7ad;border-radius:10px;background:#fbf7f0;color:#514537;font-size:13px}.layout-report ul{margin:8px 0;padding-left:20px}.layout-report li{margin:4px 0}.layout-report small{display:block;color:#807565;line-height:1.5}
 
+
+
+/* Keep touch gestures inside the 3D canvas: drag to orbit, pinch to zoom. */
+.scene-host canvas{touch-action:none;cursor:grab}
+.scene-host canvas:active{cursor:grabbing}
