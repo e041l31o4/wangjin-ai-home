@@ -1167,6 +1167,27 @@ export default function App() {
         if(gap>.04&&gap<.75)warnings.push(`${item.name} 與 ${other.name}：估算通行淨寬僅 ${gap.toFixed(2)}m（建議至少 0.75m）`);
       }
     });
+    rooms.filter(room=>(room.type??inferRoomType(room.name))==='living').forEach(room=>{
+      const prefix='智慧配置｜'+room.name+'｜';
+      const sofa=furnitureItems.find(item=>item.kind==='sofa'&&item.name.startsWith(prefix));
+      const tv=furnitureItems.find(item=>item.kind==='tv-cabinet'&&item.name.startsWith(prefix));
+      const coffee=furnitureItems.find(item=>item.name===prefix+'茶几');
+      if(sofa&&tv&&coffee){
+        const dx=tv.x-sofa.x,dz=tv.z-sofa.z,length=Math.hypot(dx,dz)||1;
+        const ux=dx/length,uz=dz/length;
+        const along=(coffee.x-sofa.x)*ux+(coffee.z-sofa.z)*uz;
+        const lateral=Math.abs((coffee.x-(sofa.x+tv.x)/2)*(-uz)+(coffee.z-(sofa.z+tv.z)/2)*ux);
+        if(along<.25||along>length-.25)warnings.push(`${room.name}：茶几未落在沙發與電視櫃之間，建議調整位置`);
+        if(lateral>.55)warnings.push(`${room.name}：茶几偏離沙發與電視櫃的觀看中心線約 ${lateral.toFixed(2)}m`);
+      }
+      if(sofa&&tv){
+        const dx=tv.x-sofa.x,dz=tv.z-sofa.z,length=Math.hypot(dx,dz)||1;
+        const ux=dx/length,uz=dz/length;
+        const sofaProjection=Math.abs(ux*Math.sin(sofa.rotation*Math.PI/180)+uz*Math.cos(sofa.rotation*Math.PI/180));
+        const tvProjection=Math.abs(ux*Math.sin(tv.rotation*Math.PI/180)+uz*Math.cos(tv.rotation*Math.PI/180));
+        if(sofaProjection<.45||tvProjection<.45)warnings.push(`${room.name}：沙發或電視櫃朝向與彼此位置不一致，建議確認觀看方向`);
+      }
+    });
     rooms.filter(room=>(room.type??inferRoomType(room.name))==='bedroom').forEach(room=>{
       const prefix='智慧配置｜'+room.name+'｜';
       const bed=furnitureItems.find(item=>item.name===prefix+'雙人床'||item.name===prefix+'標準雙人床（小坪數）');
@@ -1386,6 +1407,22 @@ export default function App() {
             :(candidate.rotation===preferredRotation?0:.08);
           const roomAspect=Math.max(room.width,room.depth)/Math.max(.5,Math.min(room.width,room.depth));
           const narrowRoomPenalty=roomAspect>2.1&&candidate.rotation!==preferredRotation ? .12 : 0;
+          let livingRelationshipPenalty=0;
+          if(template.name==='茶几'){
+            const prefix='智慧配置｜'+room.name+'｜';
+            const sofa=placed.find(other=>other.kind==='sofa'&&other.name.startsWith(prefix));
+            const tv=placed.find(other=>other.kind==='tv-cabinet'&&other.name.startsWith(prefix));
+            if(sofa&&tv){
+              const dx=tv.x-sofa.x,dz=tv.z-sofa.z,length=Math.hypot(dx,dz)||1;
+              const ux=dx/length,uz=dz/length;
+              const mx=(sofa.x+tv.x)/2,mz=(sofa.z+tv.z)/2;
+              const along=(candidate.x-sofa.x)*ux+(candidate.z-sofa.z)*uz;
+              const lateral=Math.abs((candidate.x-mx)*(-uz)+(candidate.z-mz)*ux);
+              livingRelationshipPenalty+=Math.hypot(candidate.x-mx,candidate.z-mz)*.32;
+              livingRelationshipPenalty+=lateral*.45;
+              if(along<.25||along>length-.25)livingRelationshipPenalty+=.8;
+            }
+          }
           let bedroomRelationshipPenalty=0;
           if(template.kind==='wardrobe'){
             const bed=placed.find(other=>other.kind==='bed'&&other.name.startsWith('智慧配置｜'+room.name+'｜'));
@@ -1402,7 +1439,7 @@ export default function App() {
               bedroomRelationshipPenalty+=Math.max(0,lateralOffset-.35)*.18;
             }
           }
-          const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+bedroomRelationshipPenalty+candidateIndex*.001;
+          const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+bedroomRelationshipPenalty+livingRelationshipPenalty+candidateIndex*.001;
           if(score<acceptedScore){accepted=candidate;acceptedScore=score;}
         }
         if(!accepted){
