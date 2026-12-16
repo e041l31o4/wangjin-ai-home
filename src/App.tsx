@@ -506,6 +506,29 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           // Snap gently to room boundaries for clean, flush placement.
           const edgeSnap=(value:number,low:number,high:number)=>Math.abs(value-low)<.14?low:Math.abs(value-high)<.14?high:value;
           nextX=edgeSnap(nextX,minX,maxX);nextZ=edgeSnap(nextZ,minZ,maxZ);
+          // Snap furniture flush to the nearest edge of a defined room zone.
+          let roomSnapX=nextX,roomSnapZ=nextZ,roomSnapDistance=.18;
+          for(const room of rooms){
+            const rw=Math.min(room.width,roomWidth),rd=Math.min(room.depth,roomDepth);
+            const rx=THREE.MathUtils.clamp(room.x,-roomWidth/2+rw/2,roomWidth/2-rw/2);
+            const rz=THREE.MathUtils.clamp(room.z,-roomDepth/2+rd/2,roomDepth/2-rd/2);
+            const left=rx-rw/2,right=rx+rw/2,top=rz-rd/2,bottom=rz+rd/2;
+            const overlapsZ=nextZ+halfZ>top+.04&&nextZ-halfZ<bottom-.04;
+            const overlapsX=nextX+halfX>left+.04&&nextX-halfX<right-.04;
+            if(overlapsZ){
+              for(const candidate of [left-halfX,left+halfX,right-halfX,right+halfX]){
+                const distance=Math.abs(candidate-nextX);
+                if(distance<roomSnapDistance&&candidate>=minX&&candidate<=maxX){roomSnapX=candidate;roomSnapDistance=distance;}
+              }
+            }
+            if(overlapsX){
+              for(const candidate of [top-halfZ,top+halfZ,bottom-halfZ,bottom+halfZ]){
+                const distance=Math.abs(candidate-nextZ);
+                if(distance<roomSnapDistance&&candidate>=minZ&&candidate<=maxZ){roomSnapZ=candidate;roomSnapDistance=distance;}
+              }
+            }
+          }
+          nextX=roomSnapX;nextZ=roomSnapZ;
           // Snap beside another editable item when the perpendicular ranges overlap.
           let bestX=nextX,bestZ=nextZ,bestDistance=.14;
           for(const other of furnitureMeshes){
