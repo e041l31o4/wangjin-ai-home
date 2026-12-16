@@ -33,11 +33,9 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   ctx.drawImage(image, 0, 0, width, height);
   const pixels = ctx.getImageData(0, 0, width, height).data;
   const gray = new Uint8Array(width * height);
-  let sum = 0;
   for (let i = 0; i < gray.length; i++) {
     const p = i * 4;
     gray[i] = Math.round((pixels[p] * 299 + pixels[p + 1] * 587 + pixels[p + 2] * 114) / 1000);
-    sum += gray[i];
   }
   // Otsu thresholding adapts to bright scans, gray paper and darker CAD exports.
   // A small histogram pass is cheap at the 900px analysis limit and avoids relying
