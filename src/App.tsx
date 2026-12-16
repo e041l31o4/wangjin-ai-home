@@ -159,7 +159,7 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
           const position=group.reduce((sum,line)=>sum+line.position,0)/group.length;
           const intervals=group.map(line=>({start:line.start,end:line.end})).sort((a,b)=>a.start-b.start);
           for(const interval of intervals){
-            const previous=merged.filter(item=>item.axis===axis&&Math.abs(item.position-position)<=.003).at(-1);
+            const sameAxis=merged.filter(item=>item.axis===axis&&Math.abs(item.position-position)<=.003);\n            const previous=sameAxis[sameAxis.length-1];
             if(previous&&interval.start<=previous.end+.004)previous.end=Math.max(previous.end,interval.end);
             else merged.push({axis,position,start:interval.start,end:interval.end});
           }
