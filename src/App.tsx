@@ -286,6 +286,8 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       const span=end-start,width=Math.min(room.windowWidth??1.5,span*.72);
       if(width<.45)return;
       const center=start+THREE.MathUtils.clamp(room.windowOffset??.5,.1,.9)*span;
+      const doorCenter=start+THREE.MathUtils.clamp(room.doorOffset??.5,.15,.85)*span;
+      if(room.doorSide===side&&Math.abs(center-doorCenter)<width/2+.57)return;
       const visualKey=[axis,Math.round(fixed*100),Math.round(center*100),Math.round(width*100)].join(':');
       if(roomWindowVisualKeys.has(visualKey))return;
       roomWindowVisualKeys.add(visualKey);
