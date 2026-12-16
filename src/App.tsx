@@ -1024,6 +1024,16 @@ export default function App() {
   const inspectFurnitureLayout=()=>{
     const warnings:string[]=[];
     const bounds=(item:FurnitureItem)=>{const points=furnitureCorners(item);return{left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),back:Math.min(...points.map(p=>p.z)),front:Math.max(...points.map(p=>p.z))};};
+    rooms.filter(room=>(room.type??inferRoomType(room.name))==='bathroom').forEach(room=>{
+      const prefix=`智慧配置｜${room.name}｜`;
+      const toilet=furnitureItems.find(item=>item.name===prefix+'馬桶');
+      const vanity=furnitureItems.find(item=>item.name===prefix+'洗手台');
+      const shower=furnitureItems.find(item=>item.name===prefix+'淋浴區');
+      if(toilet&&vanity&&furnitureDistance(toilet,vanity)<.12)warnings.push(`${room.name}：馬桶與洗手台配置過近，請確認使用及清潔空間`);
+      if(toilet&&shower&&furnitureDistance(toilet,shower)<.12)warnings.push(`${room.name}：馬桶與淋浴區配置過近，建議保留乾濕分離及出入空間`);
+      if(vanity&&shower&&furnitureDistance(vanity,shower)<.12)warnings.push(`${room.name}：洗手台與淋浴區配置過近，請確認淋浴門及站立空間`);
+      if(room.width<1.35||room.depth<1.35)warnings.push(`${room.name}：空間較狹小，馬桶、洗手台與淋浴區可能需要縮減尺寸或改用淋浴拉門`);
+    });
     furnitureItems.forEach((item,index)=>{
       const corners=furnitureCorners(item);
       const fitsRoom=rooms.length?rooms.some(room=>corners.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)):corners.every(p=>p.x>=-roomWidth/2-.02&&p.x<=roomWidth/2+.02&&p.z>=-roomDepth/2-.02&&p.z<=roomDepth/2+.02);
@@ -1155,7 +1165,14 @@ export default function App() {
       if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]},{kind:'box',name:'茶几',width:Math.min(1.05,w*.36),depth:Math.min(.58,d*.2),height:.42,color:'#b99b7c',positions:[[0,0],[0,.12],[0,-.12]]}];
       if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
       if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面（含水槽及爐台）',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]},{kind:'fridge',name:'雙門冰箱',width:Math.min(.72,w*.28),depth:Math.min(.72,d*.3),height:1.85,color:'#cbd2d5',positions:[[.32,.25],[-.32,.25],[.32,-.25],[-.32,-.25]]}];
-      if(type==='bathroom')return [{kind:'box',name:'衛浴設備示意',width:Math.min(.85,w*.38),depth:Math.min(.75,d*.35),height:.7,color:'#d9e1e4',positions:[[-.28,-.25],[.28,-.25],[-.28,.25],[.28,.25]]}];
+      if(type==='bathroom'){
+        const compact=w*d<3.8||w<1.7||d<1.7;
+        return [
+          {kind:'box',name:'馬桶',width:Math.min(.42,w*.27),depth:Math.min(.68,d*.3),height:.42,color:'#eef1f2',positions:[[-.3,.28],[-.3,-.28],[.3,.28],[.3,-.28]]},
+          {kind:'box',name:'洗手台',width:Math.min(.62,w*.36),depth:Math.min(.48,d*.25),height:.86,color:'#d9e1e4',positions:[[.3,-.3],[.3,.3],[-.3,-.3],[-.3,.3]]},
+          {kind:'box',name:'淋浴區',width:Math.min(compact?.72:.9,w*.42),depth:Math.min(compact?.72:.9,d*.42),height:.04,color:'#b9d4df',positions:[[.28,.28],[-.28,.28],[.28,-.28],[-.28,-.28]]}
+        ];
+      }
       if(type==='study')return [{kind:'desk',name:'書桌',width:Math.min(1.2,w*.62),depth:Math.min(.62,d*.34),height:.76,color:'#a98562',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]}];
       return [{kind:'box',name:'收納家具',width:Math.min(1.2,w*.45),depth:Math.min(.7,d*.35),height:.75,color:'#b8a18a',positions:[[0,0],[-.25,-.2],[.25,.2]]}];
     };
