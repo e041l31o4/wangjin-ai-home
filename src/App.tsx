@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { analyzePlanImage, type PlanAnalysis } from './lib/plan-analyzer';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
@@ -116,13 +117,27 @@ export default function App() {
   const [ceiling,setCeiling]=useState(false);
   const [projectName,setProjectName]=useState('我的第一個 3D 空間');
   const [notice,setNotice]=useState('上傳家配圖後，即可開始建立空間。');
+  const [analysis,setAnalysis]=useState<PlanAnalysis|null>(null);
+  const [analyzing,setAnalyzing]=useState(false);
   const fileRef=useRef<HTMLInputElement>(null);
 
   const upload=(file?:File)=>{
     if(!file)return;
     if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
     if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
-    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setNotice('家配圖已載入。此版本先提供可操作的 3D 空間雛形，牆線仍為示意配置。');
+    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const result = analyzePlanImage(image);
+        setAnalysis(result);
+        setNotice('本機分析完成：找到 ' + result.lines.length + ' 組線條候選。3D 牆體仍需下一階段校正後才會依圖生成。');
+      } catch {
+        setNotice('圖片已載入，但線條分析失敗；請嘗試較清晰的圖片。');
+      } finally { setAnalyzing(false); URL.revokeObjectURL(url); }
+    };
+    image.onerror = () => { setAnalyzing(false); setNotice('圖片讀取失敗，請重新上傳。'); URL.revokeObjectURL(url); };
+    image.src = url;
   };
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
@@ -148,6 +163,13 @@ export default function App() {
         </button>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>upload(e.target.files?.[0])}/>
         {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
+        {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> 正在本機掃描平面圖線條…</div>}
+        {analysis&&<div className="analysis-card">
+          <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'線條較明顯':analysis.confidence==='medium'?'部分可辨識':'辨識度偏低'}</span></div>
+          <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
+          <p>{analysis.note}</p>
+          <small>此為瀏覽器端影像處理，不呼叫付費 AI。候選線不等於已確認的牆體。</small>
+        </div>}
         <div className="section-title">02 / 視覺風格</div>
         <div className="style-options">
           <button className={styleMode==='basic'?'style-card active':'style-card'} onClick={()=>setStyleMode('basic')}><span className="style-preview basic-preview"><i/></span><b>基本 3D</b><small>清晰結構模型</small></button>
