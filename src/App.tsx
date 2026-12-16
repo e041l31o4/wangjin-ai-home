@@ -117,10 +117,12 @@ function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, door
 
     const target = new THREE.Vector3(0, 1, 0);
     let dragging = false, lastX = 0, lastY = 0, azimuth = Math.PI/4, elevation = .55, distance = Math.max(roomWidth,roomDepth)*1.65;
+    let walkYaw = 0, walkPitch = 0;
     const updateCamera = () => {
       if (view === 'walk') {
-        camera.position.set(0, 1.65, 2.5);
-        camera.lookAt(0, 1.55, -4);
+        camera.position.set(0, 1.65, THREE.MathUtils.clamp(roomDepth * 0.28, -roomDepth/2 + .5, roomDepth/2 - .5));
+        camera.rotation.order = 'YXZ';
+        camera.rotation.set(walkPitch, walkYaw, 0);
       } else {
         camera.position.set(target.x + Math.sin(azimuth)*distance*Math.cos(elevation), target.y + distance*Math.sin(elevation), target.z + Math.cos(azimuth)*distance*Math.cos(elevation));
         camera.lookAt(target);
@@ -129,8 +131,18 @@ function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, door
     updateCamera();
     const down = (e: PointerEvent) => { dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
     const move = (e: PointerEvent) => {
-      if (!dragging || view === 'walk') return;
-      azimuth -= (e.clientX-lastX)*.008; elevation = THREE.MathUtils.clamp(elevation+(e.clientY-lastY)*.006,.12,1.35); lastX=e.clientX; lastY=e.clientY; updateCamera();
+      if (!dragging) return;
+      const dx=e.clientX-lastX, dy=e.clientY-lastY;
+      if (view === 'walk') {
+        walkYaw -= dx*.006;
+        walkPitch = THREE.MathUtils.clamp(walkPitch-dy*.004,-1.15,1.15);
+        camera.rotation.set(walkPitch,walkYaw,0);
+      } else {
+        azimuth -= dx*.008;
+        elevation = THREE.MathUtils.clamp(elevation+dy*.006,.12,1.35);
+        updateCamera();
+      }
+      lastX=e.clientX; lastY=e.clientY;
     };
     const up = () => { dragging=false; };
     const wheel = (e: WheelEvent) => { if(view==='dollhouse'){distance=THREE.MathUtils.clamp(distance+e.deltaY*.012,Math.max(roomWidth,roomDepth)*.75,Math.max(roomWidth,roomDepth)*3.2);updateCamera();} };
@@ -139,11 +151,14 @@ function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, door
       if (view !== 'walk') return;
       const step=.35; const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y=0; forward.normalize();
       const side = new THREE.Vector3().crossVectors(forward,camera.up).normalize();
-      if(e.key.toLowerCase()==='w'||e.key==='ArrowUp') camera.position.addScaledVector(forward,step);
-      if(e.key.toLowerCase()==='s'||e.key==='ArrowDown') camera.position.addScaledVector(forward,-step);
-      if(e.key.toLowerCase()==='a'||e.key==='ArrowLeft') camera.position.addScaledVector(side,step);
-      if(e.key.toLowerCase()==='d'||e.key==='ArrowRight') camera.position.addScaledVector(side,-step);
-      camera.position.x=THREE.MathUtils.clamp(camera.position.x,-roomWidth/2+.35,roomWidth/2-.35); camera.position.z=THREE.MathUtils.clamp(camera.position.z,-roomDepth/2+.35,roomDepth/2-.35);
+      const key=e.key.toLowerCase();
+      if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+      if(key==='w'||key==='arrowup') camera.position.addScaledVector(forward,step);
+      if(key==='s'||key==='arrowdown') camera.position.addScaledVector(forward,-step);
+      if(key==='a'||key==='arrowleft') camera.position.addScaledVector(side,-step);
+      if(key==='d'||key==='arrowright') camera.position.addScaledVector(side,step);
+      camera.position.x=THREE.MathUtils.clamp(camera.position.x,-roomWidth/2+.35,roomWidth/2-.35);
+      camera.position.z=THREE.MathUtils.clamp(camera.position.z,-roomDepth/2+.35,roomDepth/2-.35);
     };
     window.addEventListener('keydown',keys);
     const resize = () => { if(!el) return; camera.aspect=el.clientWidth/Math.max(el.clientHeight,1); camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth,el.clientHeight); };
@@ -272,7 +287,11 @@ export default function App() {
         <div className="viewer">
           <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[]} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
-          <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>W A S D / 方向鍵移動 · 目前為漫遊示範</>}</div>
+          <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
+          {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
+            <button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}))} aria-label="前進">↑</button>
+            <div><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'a'}))} aria-label="左移">←</button><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'s'}))} aria-label="後退">↓</button><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'d'}))} aria-label="右移">→</button></div>
+          </div>}
           <button className="fullscreen-btn" onClick={()=>document.querySelector('.viewer')?.requestFullscreen?.()} title="全螢幕"><Maximize2 size={17}/></button>
           {!imageUrl&&<div className="empty-overlay"><div className="empty-symbol"><Camera size={30}/></div><b>你的空間，從一張家配圖開始</b><p>先上傳平面配置圖，建立你的第一個 3D 空間。</p><button onClick={()=>fileRef.current?.click()}><Upload size={16}/> 上傳家配圖</button></div>}
         </div>
