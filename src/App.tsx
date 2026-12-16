@@ -342,7 +342,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         if(sameLine&&request.start<=merged.end+.06){
           merged.end=Math.max(merged.end,request.end);merged.windowConfigs.push(...request.windowConfigs);
           merged.doorConfigs.push(...request.doorConfigs);
-        }else{flush();merged={...request,doorConfigs:[...request.doorConfigs]};}
+        }else{flush();merged={...request,doorConfigs:[...request.doorConfigs],windowConfigs:[...request.windowConfigs]};}
       }
       flush();
     }
