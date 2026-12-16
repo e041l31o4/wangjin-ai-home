@@ -169,15 +169,51 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         else addWall(.13,.14,right-left,fixed,wallH-.07,(left+right)/2);
       }
     };
+    type PartitionRequest={axis:'h'|'v';fixed:number;start:number;end:number;doorCenter?:number};
+    const partitionRequests:PartitionRequest[]=[];
+    const requestPartition=(axis:'h'|'v',fixed:number,start:number,end:number,room:RoomZone,side:'north'|'south'|'east'|'west')=>{
+      if(end-start<.35)return;
+      const hasDoor=room.doorSide===side;
+      const offset=THREE.MathUtils.clamp(room.doorOffset??.5,.15,.85);
+      partitionRequests.push({axis,fixed,start,end,...(hasDoor?{doorCenter:start+(end-start)*offset}:{})});
+    };
     for(const room of rooms){
       const w=Math.min(room.width,roomWidth),d=Math.min(room.depth,roomDepth);
       const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+w/2,roomWidth/2-w/2);
       const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+d/2,roomDepth/2-d/2);
       const left=cx-w/2,right=cx+w/2,near=cz-d/2,far=cz+d/2;
-      if(near>-roomDepth/2+.18)addRoomPartition('h',near,left,right,room.doorSide==='north',room.doorOffset??.5);
-      if(far<roomDepth/2-.18)addRoomPartition('h',far,left,right,room.doorSide==='south',room.doorOffset??.5);
-      if(left>-roomWidth/2+.18)addRoomPartition('v',left,near,far,room.doorSide==='west',room.doorOffset??.5);
-      if(right<roomWidth/2-.18)addRoomPartition('v',right,near,far,room.doorSide==='east',room.doorOffset??.5);
+      if(near>-roomDepth/2+.18)requestPartition('h',near,left,right,room,'north');
+      if(far<roomDepth/2-.18)requestPartition('h',far,left,right,room,'south');
+      if(left>-roomWidth/2+.18)requestPartition('v',left,near,far,room,'west');
+      if(right<roomWidth/2-.18)requestPartition('v',right,near,far,room,'east');
+    }
+    // Merge collinear overlapping/adjacent room edges into one physical wall.
+    // Door requests are retained as positions along the merged wall.
+    const partitionGroups=new Map<string,PartitionRequest[]>();
+    for(const request of partitionRequests){
+      const key=request.axis+':'+Math.round(request.fixed/.08);
+      const group=partitionGroups.get(key)??[];
+      group.push(request);partitionGroups.set(key,group);
+    }
+    for(const group of partitionGroups.values()){
+      group.sort((a,b)=>a.start-b.start);
+      let merged:PartitionRequest|null=null;
+      const flush=()=>{
+        if(!merged)return;
+        const doorCenter=merged.doorCenter;
+        const offset=doorCenter===undefined?.5:THREE.MathUtils.clamp((doorCenter-merged.start)/Math.max(.01,merged.end-merged.start),.15,.85);
+        addRoomPartition(merged.axis,merged.fixed,merged.start,merged.end,doorCenter!==undefined,offset);
+        merged=null;
+      };
+      for(const request of group){
+        if(!merged){merged={...request};continue;}
+        const sameLine=Math.abs(request.fixed-merged.fixed)<=.08;
+        if(sameLine&&request.start<=merged.end+.06){
+          merged.end=Math.max(merged.end,request.end);
+          if(merged.doorCenter===undefined&&request.doorCenter!==undefined)merged.doorCenter=request.doorCenter;
+        }else{flush();merged={...request};}
+      }
+      flush();
     }
     const addHorizontalOpeningWall = (z:number, side:string) => {
       const isDoor = side === doorSide;
