@@ -801,7 +801,10 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           addDetail(w,.035,d,0,-h*.46,0,'#b9d4df');
           addDetail(w*.035,h*1.9,.025,-w*.46,h*.95,d*.05,'#9baeb5');
           addDetail(.018,h*1.9,.025,-w*.46,h*.95,-d*.48,'#9baeb5');
-          addDetail(w*.92,h*1.86,.012,0,h*.93,-d*.48,'#b8d5df');
+          // Fixed glass screen stops short to leave a clear walk-in shower entry on the right.
+          addDetail(w*.58,h*1.86,.012,-w*.17,h*.93,-d*.48,'#b8d5df');
+          addDetail(.018,h*1.86,.025,-w*.46,h*.93,-d*.48,'#9baeb5');
+          addDetail(.018,h*1.86,.025,w*.12,h*.93,-d*.48,'#9baeb5');
           addCylinder(.025,.025,h*.55,w*.32,h*.65,d*.3,'#8b9ba1');
           addDetail(.22,.025,.035,w*.32,h*.9,d*.3,'#a9b7bc');
         }else if(kind==='fridge'){
@@ -1055,6 +1058,12 @@ export default function App() {
       const vanity=furnitureItems.find(item=>item.name===prefix+'洗手台');
       const shower=furnitureItems.find(item=>item.name===prefix+'淋浴區');
       if(toilet&&vanity&&furnitureDistance(toilet,vanity)<.12)warnings.push(`${room.name}：馬桶與洗手台配置過近，請確認使用及清潔空間`);
+      if(shower){
+        const angle=shower.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),entryDepth=.65;
+        const entry:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+nx*(shower.depth/2+entryDepth/2),z:shower.z+nz*(shower.depth/2+entryDepth/2),width:shower.width*.72,depth:entryDepth};
+        const blocking=furnitureItems.find(other=>other.id!==shower.id&&other.id!==toilet?.id&&other.id!==vanity?.id&&furnitureOverlap(entry,other));
+        if(blocking)warnings.push(`${room.name}：淋浴入口前方被「${blocking.name}」阻擋，建議保留約 0.65m 進出空間`);
+      }
       if(toilet&&shower&&furnitureDistance(toilet,shower)<.12)warnings.push(`${room.name}：馬桶與淋浴區配置過近，建議保留乾濕分離及出入空間`);
       if(vanity&&shower&&furnitureDistance(vanity,shower)<.12)warnings.push(`${room.name}：洗手台與淋浴區配置過近，請確認淋浴門及站立空間`);
       if(room.width<1.35||room.depth<1.35)warnings.push(`${room.name}：空間較狹小，馬桶、洗手台與淋浴區可能需要縮減尺寸或改用淋浴拉門`);
