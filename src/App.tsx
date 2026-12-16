@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { analyzePlanImage, type PlanAnalysis, type PlanLine, type PlanOpeningCandidate } from './lib/plan-analyzer';
+import { analyzePlanImage, type PlanAnalysis, type PlanLine, type PlanWallSegment, type PlanOpeningCandidate } from './lib/plan-analyzer';
 import { analyzePlanImageAI } from './lib/plan-analyzer-ai';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
@@ -88,6 +88,7 @@ function derivePlanBounds(analysis:PlanAnalysis):PlanBounds{
       xs.push(line.position);ys.push(line.start,line.end);
     }
   }
+  for(const wall of analysis.wallSegments??[]){xs.push(wall.x1,wall.x2);ys.push(wall.y1,wall.y2);}
   for(const room of analysis.roomCandidates){
     xs.push(room.x-room.width/2,room.x+room.width/2);
     ys.push(room.y-room.height/2,room.y+room.height/2);
@@ -130,7 +131,7 @@ async function deletePlanImage():Promise<void>{const db=await openImageDb();awai
 
 type CameraPreset='perspective'|'front'|'side'|'top';
 
-function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; cameraPreset: CameraPreset; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
+function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceiling, planLines, wallSegments, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; cameraPreset: CameraPreset; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; wallSegments: PlanWallSegment[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
@@ -588,54 +589,39 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       }
     };
     if (!planLines.length) (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
-    if (planLines.length) {
-      // Convert approved normalized image segments into conceptual 3D partitions.
+    if (wallSegments.length) {
+      // Render the complete vector wall graph, retaining diagonal and angled walls.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
       const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
-      // Merge duplicate / slightly overlapping detections before creating meshes.
-      // This reduces doubled wall faces while preserving real gaps in the source plan.
-      const normalized=planLines.map(line=>({
-        axis:line.axis,
-        position:line.position,
-        start:line.start,
-        end:line.end,
-      })).filter(line=>line.end>line.start);
-      const merged:{axis:'horizontal'|'vertical';position:number;start:number;end:number}[]=[];
-      for(const axis of ['horizontal','vertical'] as const){
-        const sorted=normalized.filter(line=>line.axis===axis).sort((a,b)=>a.position-b.position||a.start-b.start);
-        const groups:typeof sorted[]=[];
-        for(const line of sorted){
-          const group=groups.find(items=>Math.abs(items[0].position-line.position)<=.003);
-          if(group)group.push(line);else groups.push([line]);
-        }
-        for(const group of groups){
-          const position=group.reduce((sum,line)=>sum+line.position,0)/group.length;
-          const intervals=group.map(line=>({start:line.start,end:line.end})).sort((a,b)=>a.start-b.start);
-          for(const interval of intervals){
-            const sameAxis=merged.filter(item=>item.axis===axis&&Math.abs(item.position-position)<=.003);
-            const previous=sameAxis[sameAxis.length-1];
-            if(previous&&interval.start<=previous.end+.004)previous.end=Math.max(previous.end,interval.end);
-            else merged.push({axis,position,start:interval.start,end:interval.end});
-          }
-        }
+      for(const segment of wallSegments){
+        const x1=-roomWidth/2+mapX(segment.x1)*roomWidth;
+        const x2=-roomWidth/2+mapX(segment.x2)*roomWidth;
+        const z1=-roomDepth/2+mapZ(segment.y1)*roomDepth;
+        const z2=-roomDepth/2+mapZ(segment.y2)*roomDepth;
+        const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
+        if(length<.08)continue;
+        const thickness=THREE.MathUtils.clamp(
+          segment.thickness/Math.max(planBounds.right-planBounds.left,planBounds.bottom-planBounds.top,1e-6)*roomWidth,
+          .065,.22
+        );
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(length,wallH,thickness),wallMat);
+        mesh.position.set((x1+x2)/2,wallH/2,(z1+z2)/2);
+        mesh.rotation.y=Math.atan2(-dz,dx);
+        mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
       }
-      for (const line of merged) {
-        if (line.axis === 'horizontal') {
-          if(line.position<planBounds.top||line.position>planBounds.bottom)continue;
+    } else if (planLines.length) {
+      // Backward-compatible renderer for older heuristic analyses.
+      const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
+      const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
+      for(const line of planLines){
+        if(line.axis==='horizontal'){
           const start=mapX(line.start),end=mapX(line.end),position=mapZ(line.position);
-          const length=(end-start)*roomWidth;
-          if(length<.12)continue;
-          const x=-roomWidth/2+(start+end)*.5*roomWidth;
-          const z=-roomDepth/2+position*roomDepth;
-          addWall(length,wallH,.13,x,wallH/2,z);
-        } else {
-          if(line.position<planBounds.left||line.position>planBounds.right)continue;
+          const length=(end-start)*roomWidth;if(length<.12)continue;
+          addWall(length,wallH,.13,-roomWidth/2+(start+end)*.5*roomWidth,wallH/2,-roomDepth/2+position*roomDepth);
+        }else{
           const start=mapZ(line.start),end=mapZ(line.end),position=mapX(line.position);
-          const length=(end-start)*roomDepth;
-          if(length<.12)continue;
-          const x=-roomWidth/2+position*roomWidth;
-          const z=-roomDepth/2+(start+end)*.5*roomDepth;
-          addWall(.13,wallH,length,x,wallH/2,z);
+          const length=(end-start)*roomDepth;if(length<.12)continue;
+          addWall(.13,wallH,length,-roomWidth/2+position*roomWidth,wallH/2,-roomDepth/2+(start+end)*.5*roomDepth);
         }
       }
     }
@@ -1953,7 +1939,7 @@ export default function App() {
           {view==='dollhouse'&&<div className="camera-presets" aria-label="快速切換觀看角度"><button className={cameraPreset==='perspective'?'active':''} onClick={()=>setCameraPreset('perspective')}>斜角</button><button className={cameraPreset==='front'?'active':''} onClick={()=>setCameraPreset('front')}>正面</button><button className={cameraPreset==='side'?'active':''} onClick={()=>setCameraPreset('side')}>側面</button><button className={cameraPreset==='top'?'active':''} onClick={()=>setCameraPreset('top')}>俯視</button></div>}<button className="icon-btn" title="重設視角" onClick={()=>{setView('dollhouse');setCameraPreset('perspective');}}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} cameraPreset={cameraPreset} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
+          <Scene view={view} cameraPreset={cameraPreset} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} wallSegments={analysis?.wallSegments??[]} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
