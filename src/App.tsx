@@ -1128,7 +1128,21 @@ export default function App() {
           for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
         }
         if(template.kind==='bed'){
-          for(const sign of [-1,1]){const rotated=accepted.rotation===90;const side:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box',x:accepted.x+(rotated?accepted.depth*.28:sign*(accepted.width/2+.22)),z:accepted.z+(rotated?sign*(accepted.width/2+.22):accepted.depth*.28),width:.42,depth:.42,height:.48,rotation:0,color:'#b99e80'};if(canPlace(side,room))placed.push(side);}
+          const rotated=accepted.rotation===90;
+          const sideItems:FurnitureItem[]=[];
+          for(const sign of [-1,1]){
+            const side:FurnitureItem={
+              id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box',
+              x:accepted.x+(rotated?accepted.depth*.3:sign*(accepted.width/2+.34)),
+              z:accepted.z+(rotated?sign*(accepted.width/2+.34):accepted.depth*.3),
+              width:.42,depth:.42,height:.48,rotation:0,color:'#b99e80'
+            };
+            if(canPlace(side,room)){placed.push(side);sideItems.push(side);}
+          }
+          if(sideItems.length===2){
+            const gap=Math.abs(sideItems[0].x-sideItems[1].x)+Math.abs(sideItems[0].z-sideItems[1].z);
+            if(gap<accepted.width+.65)placed.splice(placed.length-2,2);
+          }
         }
         if(template.kind==='sofa'){
           const plant:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜室內植栽',kind:'plant',x:room.x+room.width*.38,z:room.z+room.depth*.38,width:.5,depth:.5,height:1.25,rotation:0,color:'#638b62'};
