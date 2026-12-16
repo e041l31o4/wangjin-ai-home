@@ -16,11 +16,7 @@ export type PlanAnalysis = {
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
-/**
- * Lightweight, fully local floor-plan line proposal.
- * It detects long, dark, near-horizontal/vertical runs from a canvas image.
- * It is intentionally a proposal generator, not a CAD-grade wall detector.
- */
+/** Browser-only proposal detector. It finds long dark pixel runs; it does not understand CAD semantics. */
 export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   const maxSide = 900;
   const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
@@ -37,57 +33,56 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   let sum = 0;
   for (let i = 0; i < gray.length; i++) {
     const p = i * 4;
-    const value = Math.round((pixels[p] * 299 + pixels[p + 1] * 587 + pixels[p + 2] * 114) / 1000);
-    gray[i] = value;
-    sum += value;
+    gray[i] = Math.round((pixels[p] * 299 + pixels[p + 1] * 587 + pixels[p + 2] * 114) / 1000);
+    sum += gray[i];
   }
-  const threshold = clamp((sum / gray.length) * 0.62, 70, 185);
-  const rowScore = new Float32Array(height);
-  const colScore = new Float32Array(width);
-  for (let y = 0; y < height; y++) {
-    let dark = 0;
-    for (let x = 0; x < width; x++) if (gray[y * width + x] < threshold) dark++;
-    rowScore[y] = dark / width;
-  }
-  for (let x = 0; x < width; x++) {
-    let dark = 0;
-    for (let y = 0; y < height; y++) if (gray[y * width + x] < threshold) dark++;
-    colScore[x] = dark / height;
-  }
+  const threshold = clamp((sum / gray.length) * 0.62, 65, 185);
+  const proposals: PlanLine[] = [];
 
-  const collect = (scores: Float32Array, axis: PlanLine['axis'], length: number): PlanLine[] => {
-    const minimum = Math.max(3, Math.round(length * 0.018));
-    const active = scores.map((v, i) => v > 0.055 ? i : -1).filter(v => v >= 0);
-    const groups: number[][] = [];
-    for (const idx of active) {
-      const last = groups[groups.length - 1];
-      if (last && idx - last[last.length - 1] <= 2) last.push(idx);
-      else groups.push([idx]);
+  const scan = (axis: PlanLine['axis'], outer: number, inner: number) => {
+    const minRun = Math.max(12, Math.round(inner * 0.045));
+    const found: { position: number; start: number; end: number; strength: number }[] = [];
+    for (let a = 0; a < outer; a++) {
+      let runStart = -1;
+      for (let b = 0; b <= inner; b++) {
+        const dark = b < inner && (axis === 'horizontal' ? gray[a * width + b] : gray[b * width + a]) < threshold;
+        if (dark && runStart < 0) runStart = b;
+        if ((!dark || b === inner) && runStart >= 0) {
+          const runEnd = b - 1;
+          if (runEnd - runStart + 1 >= minRun) {
+            found.push({ position: (a + 0.5) / outer, start: runStart / inner, end: (runEnd + 1) / inner, strength: (runEnd - runStart + 1) / inner });
+          }
+          runStart = -1;
+        }
+      }
     }
-    return groups
-      .filter(g => g.length >= minimum)
-      .map(g => {
-        const position = g.reduce((a, b) => a + b, 0) / g.length / length;
-        const strength = g.reduce((a, b) => a + scores[b], 0) / g.length;
-        return { axis, position, start: 0, end: 1, strength };
-      })
-      .sort((a, b) => b.strength - a.strength)
-      .slice(0, 24);
+    // Merge neighboring scan rows/columns when their segment extents substantially overlap.
+    const groups: typeof found[] = [];
+    for (const item of found) {
+      const group = groups.find(g => {
+        const last = g[g.length - 1];
+        const overlap = Math.max(0, Math.min(last.end, item.end) - Math.max(last.start, item.start));
+        const shorter = Math.min(last.end - last.start, item.end - item.start);
+        return Math.abs(last.position - item.position) <= 3 / outer && shorter > 0 && overlap / shorter > 0.55;
+      });
+      if (group) group.push(item); else groups.push([item]);
+    }
+    for (const group of groups) {
+      const avg = (key: 'position' | 'start' | 'end' | 'strength') => group.reduce((n, item) => n + item[key], 0) / group.length;
+      const line = { axis, position: avg('position'), start: Math.min(...group.map(x => x.start)), end: Math.max(...group.map(x => x.end)), strength: avg('strength') };
+      if (line.end - line.start > 0.06) proposals.push(line);
+    }
   };
 
-  const lines = [
-    ...collect(rowScore, 'horizontal', height),
-    ...collect(colScore, 'vertical', width),
-  ];
-  const strong = lines.filter(line => line.strength > 0.16).length;
-  const confidence: PlanAnalysis['confidence'] = strong >= 8 ? 'high' : strong >= 4 ? 'medium' : 'low';
+  scan('horizontal', height, width);
+  scan('vertical', width, height);
+  const lines = proposals.sort((a, b) => b.strength - a.strength).slice(0, 36);
+  const strong = lines.filter(line => line.strength > 0.12).length;
+  const confidence: PlanAnalysis['confidence'] = strong >= 12 ? 'high' : strong >= 5 ? 'medium' : 'low';
   return {
-    width,
-    height,
-    lines,
-    confidence,
+    width, height, lines, confidence,
     note: lines.length
-      ? '已找出深色水平／垂直線條候選；尺寸標註、家具線及文字仍可能被誤判，請人工確認。'
-      : '尚未找到明顯牆線。請改用高對比、正向拍攝且文字較少的平面圖。',
+      ? '已找出長條深色線段候選，並標出大致起訖位置；文字、家具輪廓及尺寸線仍可能混入，請逐條確認。'
+      : '尚未找到明顯長線段。請使用清晰、正向拍攝且對比明顯的平面圖。',
   };
 }
