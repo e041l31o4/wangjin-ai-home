@@ -17,6 +17,7 @@ export type PlanAnalysis = {
   openingCandidates: PlanOpeningCandidate[];
   confidence: 'low' | 'medium' | 'high';
   note: string;
+  engine?: 'heuristic' | 'semantic-ai';
 };
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
