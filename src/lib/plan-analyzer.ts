@@ -151,7 +151,12 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   const horizontal=lines.filter(line=>line.axis==='horizontal');
   const vertical=lines.filter(line=>line.axis==='vertical');
   const roomCandidates:PlanRoomCandidate[]=[];
-  const covers=(line:PlanLine,a:number,b:number)=>line.start<=a+.045&&line.end>=b-.045;
+  const coverage=(line:PlanLine,a:number,b:number)=>{
+    const span=Math.max(.001,b-a);
+    const overlap=Math.max(0,Math.min(line.end,b)-Math.max(line.start,a));
+    return Math.min(1,overlap/span);
+  };
+  const covers=(line:PlanLine,a:number,b:number)=>line.start<=a+.045&&line.end>=b-.045&&coverage(line,a,b)>=.84;
   for(let hi=0;hi<horizontal.length;hi++)for(let hj=hi+1;hj<horizontal.length;hj++){
     const top=horizontal[hi],bottom=horizontal[hj];
     const y1=Math.min(top.position,bottom.position),y2=Math.max(top.position,bottom.position),h=y2-y1;
@@ -162,10 +167,15 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
       const aspect=w/h;
       if(w<.12||w>.88||h<.12||w*h<.018||aspect<.38||aspect>2.65)continue;
       if(!covers(top,x1,x2)||!covers(bottom,x1,x2)||!covers(left,y1,y2)||!covers(right,y1,y2))continue;
-      // Reward strong, continuous perimeter edges; penalize unusually skinny candidates.
-      const edgeScore=(top.strength+bottom.strength+left.strength+right.strength)/4;
+      // Score both edge strength and how much of each proposed room boundary is actually supported.
+      // A short furniture edge should not score like a continuous wall spanning the room.
+      const edgeCoverage=(coverage(top,x1,x2)+coverage(bottom,x1,x2)+coverage(left,y1,y2)+coverage(right,y1,y2))/4;
+      const edgeStrength=(top.strength+bottom.strength+left.strength+right.strength)/4;
+      const cornerSlack=(Math.max(0,x1-top.start)+Math.max(0,x1-bottom.start)+Math.max(0,y1-left.start)+Math.max(0,y1-right.start)
+        +Math.max(0,top.end-x2)+Math.max(0,bottom.end-x2)+Math.max(0,left.end-y2)+Math.max(0,right.end-y2))/8;
+      const cornerPenalty=1-Math.min(.18,cornerSlack*.45);
       const shapePenalty=aspect<.55||aspect>2.1?.82:1;
-      const score=edgeScore*shapePenalty;
+      const score=edgeStrength*edgeCoverage*cornerPenalty*shapePenalty;
       const candidate={x:(x1+x2)/2,y:(y1+y2)/2,width:w,height:h,score};
       const intersection=(a:PlanRoomCandidate,b:PlanRoomCandidate)=>{
         const leftEdge=Math.max(a.x-a.width/2,b.x-b.width/2);
