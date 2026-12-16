@@ -903,6 +903,25 @@ export default function App() {
     });
     setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊或超出房間範圍。']);
   };
+  const smartArrangeFurniture=()=>{
+    if(!rooms.length){setLayoutWarnings(['請先建立房間分區，系統才能依房間類型安排家具。']);return;}
+    const manual=furnitureItems.filter(item=>!item.name.startsWith('智慧配置｜'));
+    const placed:FurnitureItem[]=[...manual];
+    const templates=(room:RoomZone):{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string;positions:[number,number][]}[]=>{
+      const w=Math.max(.5,room.width),d=Math.max(.5,room.depth),type=room.type??inferRoomType(room.name);
+      if(type==='bedroom')return [{kind:'bed',name:'雙人床',width:Math.min(1.8,w*.62),depth:Math.min(2,d*.58),height:.42,color:'#d7c2aa',positions:[[0,-.12],[0,.12],[-.12,0],[.12,0]]},{kind:'wardrobe',name:'衣櫃',width:Math.min(1.5,w*.72),depth:.58,height:2.05,color:'#c5ad91',positions:[[0,-.38],[0,.38],[-.35,0],[.35,0]]}];
+      if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]}];
+      if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
+      if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]}];
+      if(type==='bathroom')return [{kind:'box',name:'衛浴設備示意',width:Math.min(.85,w*.38),depth:Math.min(.75,d*.35),height:.7,color:'#d9e1e4',positions:[[-.28,-.25],[.28,-.25],[-.28,.25],[.28,.25]]}];
+      if(type==='study')return [{kind:'desk',name:'書桌',width:Math.min(1.2,w*.62),depth:Math.min(.62,d*.34),height:.76,color:'#a98562',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]}];
+      return [{kind:'box',name:'收納家具',width:Math.min(1.2,w*.45),depth:Math.min(.7,d*.35),height:.75,color:'#b8a18a',positions:[[0,0],[-.25,-.2],[.25,.2]]}];
+    };
+    const inside=(item:FurnitureItem,room:RoomZone)=>furnitureCorners(item).every(p=>p.x>=room.x-room.width/2+.04&&p.x<=room.x+room.width/2-.04&&p.z>=room.z-room.depth/2+.04&&p.z<=room.z+room.depth/2-.04);
+    const nearDoor=(item:FurnitureItem,room:RoomZone)=>{const side=room.doorSide??'north',offset=room.doorOffset??.5;const dx=side==='west'?room.x-room.width/2:side==='east'?room.x+room.width/2:room.x-room.width/2+room.width*offset;const dz=side==='north'?room.z-room.depth/2:side==='south'?room.z+room.depth/2:room.z-room.depth/2+room.depth*offset;return Math.hypot(item.x-dx,item.z-dz)<.78;};
+    for(const room of rooms){for(const template of templates(room)){let accepted:FurnitureItem|null=null;for(const [ox,oz] of template.positions){const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:room.x+ox*room.width,z:room.z+oz*room.depth,rotation:0};if(!inside(candidate,room)||nearDoor(candidate,room)||placed.some(other=>furnitureOverlap(candidate,other)))continue;accepted=candidate;break;}if(accepted)placed.push(accepted);}}
+    const added=placed.length-manual.length;setFurnitureItems(placed);setStyleMode('furnished');setLayoutWarnings(['智慧配置完成：新增 '+added+' 件家具。原有手動家具已保留。',...(added<rooms.length?['部分空間因尺寸、門口淨空或家具碰撞限制，未能放入所有預設家具。']:[])]);
+  };
 
   const duplicateSelectedFurniture=()=>{
     const roomLeft=-roomWidth/2,roomRight=roomWidth/2,roomBack=-roomDepth/2,roomFront=roomDepth/2;
@@ -1195,7 +1214,7 @@ export default function App() {
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
           </div>
           <div className="furniture-bulk-tools">
-            <div className="furniture-add-row"><button type="button" className="room-add" onClick={inspectFurnitureLayout}>檢查家具配置與動線</button></div>
+            <div className="furniture-add-row"><button type="button" className="room-add" onClick={smartArrangeFurniture}>✨ 一鍵智慧配置家具</button><button type="button" className="room-add" onClick={inspectFurnitureLayout}>檢查家具配置與動線</button></div>
             {layoutWarnings.length>0&&<div className="layout-report" role="status"><b>配置檢查結果</b><ul>{layoutWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul><small>以家具旋轉後的矩形占地進行幾何檢查；不等同建築法規或實際施工尺寸驗證。</small></div>}
 
             <div className="room-card-head"><b>多選操作</b><small>已選 {selectedFurnitureIds.length} 件</small></div>
