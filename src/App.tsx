@@ -1373,7 +1373,23 @@ export default function App() {
             :(candidate.rotation===preferredRotation?0:.08);
           const roomAspect=Math.max(room.width,room.depth)/Math.max(.5,Math.min(room.width,room.depth));
           const narrowRoomPenalty=roomAspect>2.1&&candidate.rotation!==preferredRotation ? .12 : 0;
-          const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+candidateIndex*.001;
+          let bedroomRelationshipPenalty=0;
+          if(template.kind==='wardrobe'){
+            const bed=placed.find(other=>other.kind==='bed'&&other.name.startsWith('智慧配置｜'+room.name+'｜'));
+            if(bed){
+              const edgeGap=furnitureDistance(candidate,bed);
+              const targetGap=.72;
+              bedroomRelationshipPenalty+=Math.abs(edgeGap-targetGap)*.42;
+              const frontX=Math.sin(candidate.rotation*Math.PI/180),frontZ=Math.cos(candidate.rotation*Math.PI/180);
+              const towardBedX=bed.x-candidate.x,towardBedZ=bed.z-candidate.z;
+              const towardLength=Math.hypot(towardBedX,towardBedZ)||1;
+              const facingScore=(frontX*towardBedX+frontZ*towardBedZ)/towardLength;
+              bedroomRelationshipPenalty+=(1-facingScore)*.22;
+              const lateralOffset=Math.abs((candidate.x-bed.x)*Math.cos(bed.rotation*Math.PI/180)+(candidate.z-bed.z)*Math.sin(bed.rotation*Math.PI/180));
+              bedroomRelationshipPenalty+=Math.max(0,lateralOffset-.35)*.18;
+            }
+          }
+          const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+bedroomRelationshipPenalty+candidateIndex*.001;
           if(score<acceptedScore){accepted=candidate;acceptedScore=score;}
         }
         if(!accepted){
