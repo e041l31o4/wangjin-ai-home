@@ -176,8 +176,34 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       for(const opening of openings){
         addSegment(cursor,opening.left);
         if(opening.right>opening.left){
-          if(axis==='h')addWall(opening.right-opening.left,.14,.13,(opening.left+opening.right)/2,wallH-.07,fixed);
-          else addWall(.13,.14,opening.right-opening.left,fixed,wallH-.07,(opening.left+opening.right)/2);
+          const openingWidth=opening.right-opening.left;
+          if(axis==='h')addWall(openingWidth,.14,.13,(opening.left+opening.right)/2,wallH-.07,fixed);
+          else addWall(.13,.14,openingWidth,fixed,wallH-.07,(opening.left+opening.right)/2);
+          // Add a slightly ajar interior door leaf at the left jamb.
+          // The group pivot sits on the hinge edge so the panel reads as open in 3D.
+          if(openingWidth>=.62){
+            const leafWidth=Math.max(.5,openingWidth-.08);
+            const leafHeight=2.06;
+            const leafGroup=new THREE.Group();
+            leafGroup.position.set(axis==='h'?opening.left:fixed,0,axis==='h'?fixed:opening.left);
+            leafGroup.rotation.y=(axis==='h'?0:Math.PI/2)+.28;
+            const leafPanel=new THREE.Mesh(new THREE.BoxGeometry(leafWidth,leafHeight,.045),doorMat);
+            leafPanel.position.set(leafWidth/2,leafHeight/2,0);
+            leafPanel.castShadow=true;leafPanel.receiveShadow=true;leafGroup.add(leafPanel);
+            const insetMat=new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.68});
+            for(const [y,h] of [[.58,.68],[1.48,.68]] as [number,number][]){
+              const inset=new THREE.Mesh(new THREE.BoxGeometry(leafWidth*.68,h,.014),insetMat);
+              inset.position.set(leafWidth/2,y,.027);leafGroup.add(inset);
+            }
+            const hingeMat=new THREE.MeshStandardMaterial({color:'#c6ad79',metalness:.68,roughness:.32});
+            for(const y of [.28,1.02,1.78]){
+              const hinge=new THREE.Mesh(new THREE.BoxGeometry(.045,.14,.035),hingeMat);
+              hinge.position.set(.035,y,-.027);leafGroup.add(hinge);
+            }
+            const knob=new THREE.Mesh(new THREE.SphereGeometry(.042,12,10),metalMat);
+            knob.position.set(leafWidth*.82,1.0,.055);leafGroup.add(knob);
+            scene.add(leafGroup);
+          }
         }
         cursor=Math.max(cursor,opening.right);
       }
