@@ -895,13 +895,29 @@ export default function App() {
   const selectedFurniture=furnitureItems.filter(item=>selectedFurnitureIds.includes(item.id));
   const inspectFurnitureLayout=()=>{
     const warnings:string[]=[];
+    const bounds=(item:FurnitureItem)=>{const points=furnitureCorners(item);return{left:Math.min(...points.map(p=>p.x)),right:Math.max(...points.map(p=>p.x)),back:Math.min(...points.map(p=>p.z)),front:Math.max(...points.map(p=>p.z))};};
     furnitureItems.forEach((item,index)=>{
       const corners=furnitureCorners(item);
       const fitsRoom=rooms.length?rooms.some(room=>corners.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)):corners.every(p=>p.x>=-roomWidth/2-.02&&p.x<=roomWidth/2+.02&&p.z>=-roomDepth/2-.02&&p.z<=roomDepth/2+.02);
       if(!fitsRoom)warnings.push(`${item.name}：超出房間範圍或未完整落在任何已設定房間內`);
-      for(let j=0;j<index;j++)if(furnitureOverlap(item,furnitureItems[j]))warnings.push(`${item.name} 與 ${furnitureItems[j].name}：家具範圍重疊`);
+      for(let j=0;j<index;j++){
+        const other=furnitureItems[j];
+        if(furnitureOverlap(item,other)){warnings.push(`${item.name} 與 ${other.name}：家具範圍重疊`);continue;}
+        const a=bounds(item),b=bounds(other),xOverlap=Math.min(a.right,b.right)-Math.max(a.left,b.left),zOverlap=Math.min(a.front,b.front)-Math.max(a.back,b.back);
+        const gap=xOverlap>.12?Math.max(a.back-b.front,b.back-a.front):zOverlap>.12?Math.max(a.left-b.right,b.left-a.right):Infinity;
+        if(gap>.04&&gap<.75)warnings.push(`${item.name} 與 ${other.name}：估算通行淨寬僅 ${gap.toFixed(2)}m（建議至少 0.75m）`);
+      }
     });
-    setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊或超出房間範圍。']);
+    rooms.forEach(room=>{
+      const side=room.doorSide??'north',offset=room.doorOffset??.5;
+      const dx=side==='west'?room.x-room.width/2:side==='east'?room.x+room.width/2:room.x-room.width/2+room.width*offset;
+      const dz=side==='north'?room.z-room.depth/2:side==='south'?room.z+room.depth/2:room.z-room.depth/2+room.depth*offset;
+      furnitureItems.filter(item=>furnitureCorners(item).some(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)).forEach(item=>{
+        const distance=Math.hypot(item.x-dx,item.z-dz);
+        if(distance<.82)warnings.push(`${room.name}｜${item.name}：靠近房門，請確認出入口淨空`);
+      });
+    });
+    setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊、越界、門口阻擋或狹窄通道。','通道淨寬以家具外框估算，仍請在 3D 畫面確認實際動線。']);
   };
   const smartArrangeFurniture=()=>{
     if(!rooms.length){setLayoutWarnings(['請先建立房間分區，系統才能依房間類型安排家具。']);return;}
