@@ -7,12 +7,14 @@ export type PlanLine = {
 };
 
 export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number };
+export type PlanOpeningCandidate = { axis:'horizontal'|'vertical'; position:number; start:number; end:number; gap:number; score:number; side:'north'|'south'|'east'|'west'|null };
 
 export type PlanAnalysis = {
   width: number;
   height: number;
   lines: PlanLine[];
   roomCandidates: PlanRoomCandidate[];
+  openingCandidates: PlanOpeningCandidate[];
   confidence: 'low' | 'medium' | 'high';
   note: string;
 };
@@ -117,6 +119,33 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   scan('horizontal', height, width);
   scan('vertical', width, height);
   const lines = proposals.sort((a, b) => b.strength - a.strength).slice(0, 36);
+  // A likely opening may appear as two aligned wall segments separated by a gap.
+  // This is deliberately conservative and returns reviewable candidates, not confirmed doors/windows.
+  const openingCandidates:PlanOpeningCandidate[]=[];
+  for(const axis of ['horizontal','vertical'] as const){
+    const axisLines=lines.filter(line=>line.axis===axis).sort((a,b)=>a.position-b.position||a.start-b.start);
+    for(let i=0;i<axisLines.length;i++)for(let j=i+1;j<axisLines.length;j++){
+      const first=axisLines[i],second=axisLines[j];
+      if(Math.abs(first.position-second.position)>.012)break;
+      const left=first.end<=second.start?first:second;
+      const right=first.end<=second.start?second:first;
+      const gap=right.start-left.end;
+      if(gap<.018||gap>.16)continue;
+      const segmentA=left.end-left.start,segmentB=right.end-right.start;
+      if(segmentA<.045||segmentB<.045)continue;
+      const position=(first.position+second.position)/2;
+      const side:PlanOpeningCandidate['side']=axis==='horizontal'?(position<.06?'north':position>.94?'south':null):(position<.06?'west':position>.94?'east':null);
+      const score=Math.min(first.strength,second.strength)*(1-Math.abs(first.position-second.position)/.012)*Math.min(1,gap/.035);
+      openingCandidates.push({axis,position,start:left.end,end:right.start,gap,score,side});
+    }
+  }
+  openingCandidates.sort((a,b)=>b.score-a.score);
+  const selectedOpenings:PlanOpeningCandidate[]=[];
+  for(const candidate of openingCandidates){
+    const duplicate=selectedOpenings.some(existing=>existing.axis===candidate.axis&&Math.abs(existing.position-candidate.position)<.018&&Math.abs((existing.start+existing.end)/2-(candidate.start+candidate.end)/2)<.08);
+    if(!duplicate)selectedOpenings.push(candidate);
+    if(selectedOpenings.length>=10)break;
+  }
   // Suggest enclosed rectangular zones from pairs of horizontal and vertical wall-like runs.
   // These are reviewable hints only: a floor plan may contain furniture and dimension lines.
   const horizontal=lines.filter(line=>line.axis==='horizontal');
@@ -173,7 +202,7 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   const contrast = Math.max(...gray) - Math.min(...gray);
   const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
   return {
-    width, height, lines, roomCandidates:selectedRooms, confidence,
+    width, height, lines, roomCandidates:selectedRooms, openingCandidates:selectedOpenings, confidence,
     note: lines.length
       ? '已找出長條深色線段候選，並標出大致起訖位置；文字、家具輪廓及尺寸線仍可能混入，請逐條確認。'
       : '尚未找到明顯長線段。請使用清晰、正向拍攝且對比明顯的平面圖。',
