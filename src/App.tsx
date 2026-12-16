@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
+
+type ViewMode = 'dollhouse' | 'walk';
+type StyleMode = 'basic' | 'furnished';
+
+function Scene({ view, styleMode, ceiling, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; onReady?: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#e8edf2');
+    scene.fog = new THREE.Fog('#e8edf2', 22, 48);
+    const camera = new THREE.PerspectiveCamera(48, el.clientWidth / Math.max(el.clientHeight, 1), 0.1, 100);
+    camera.position.set(10, 9, 12);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    el.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa7b5, 2.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.3);
+    sun.position.set(7, 13, 8); sun.castShadow = true; scene.add(sun);
+
+    const floorMat = new THREE.MeshStandardMaterial({ color: styleMode === 'furnished' ? '#c7ad8c' : '#d7dfe5', roughness: 0.88 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: styleMode === 'furnished' ? '#f0e9df' : '#f8fafc', roughness: 0.92 });
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.18, 8), floorMat);
+    floor.position.y = -0.09; floor.receiveShadow = true; scene.add(floor);
+
+    const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+    };
+    const wallH = 3.1, thick = 0.16;
+    addWall(10, wallH, thick, 0, wallH/2, -4);
+    addWall(thick, wallH, 8, -5, wallH/2, 0);
+    addWall(thick, wallH, 8, 5, wallH/2, 0);
+    addWall(10, wallH, thick, 0, wallH/2, 4);
+    // Interior partitions are a starter layout and are intentionally editable in later iterations.
+    addWall(0.13, wallH, 3.2, -1.25, wallH/2, -2.35);
+    addWall(3.1, wallH, 0.13, 1.55, wallH/2, 0.1);
+    addWall(0.13, wallH, 2.2, 2.8, wallH/2, 2.9);
+
+    if (styleMode === 'furnished') {
+      const furniture = (w:number,h:number,d:number,x:number,y:number,z:number,color:string) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color, roughness:.78}));
+        m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      };
+      furniture(2.5,.42,1.05,-3,.28,-2.5,'#9b8068'); // sofa
+      furniture(1.5,.28,.8,-2.8,.14,-1.1,'#d0b99d');
+      furniture(2.1,.55,1.7,2.7,.36,-2.6,'#d8c9b4'); // bed
+      furniture(1.2,.85,.55,2.9,.43,2.5,'#8b6d52'); // kitchen island
+      furniture(1.3,.75,.7,-3.4,.38,2.5,'#b8a18a');
+    }
+
+    if (!ceiling) {
+      // open-top dollhouse view
+    } else {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(10, .12, 8), new THREE.MeshStandardMaterial({color:'#ffffff', transparent:true, opacity:.18}));
+      roof.position.y = wallH + .02; scene.add(roof);
+    }
+
+    const target = new THREE.Vector3(0, 1, 0);
+    let dragging = false, lastX = 0, lastY = 0, azimuth = Math.PI/4, elevation = .55, distance = 16;
+    const updateCamera = () => {
+      if (view === 'walk') {
+        camera.position.set(0, 1.65, 2.5);
+        camera.lookAt(0, 1.55, -4);
+      } else {
+        camera.position.set(target.x + Math.sin(azimuth)*distance*Math.cos(elevation), target.y + distance*Math.sin(elevation), target.z + Math.cos(azimuth)*distance*Math.cos(elevation));
+        camera.lookAt(target);
+      }
+    };
+    updateCamera();
+    const down = (e: PointerEvent) => { dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
+    const move = (e: PointerEvent) => {
+      if (!dragging || view === 'walk') return;
+      azimuth -= (e.clientX-lastX)*.008; elevation = THREE.MathUtils.clamp(elevation+(e.clientY-lastY)*.006,.12,1.35); lastX=e.clientX; lastY=e.clientY; updateCamera();
+    };
+    const up = () => { dragging=false; };
+    const wheel = (e: WheelEvent) => { if(view==='dollhouse'){distance=THREE.MathUtils.clamp(distance+e.deltaY*.012,7,28);updateCamera();} };
+    renderer.domElement.addEventListener('pointerdown',down); renderer.domElement.addEventListener('pointermove',move); renderer.domElement.addEventListener('pointerup',up); renderer.domElement.addEventListener('pointercancel',up); renderer.domElement.addEventListener('wheel',wheel);
+    const keys = (e: KeyboardEvent) => {
+      if (view !== 'walk') return;
+      const step=.35; const forward = new THREE.Vector3(); camera.getWorldDirection(forward); forward.y=0; forward.normalize();
+      const side = new THREE.Vector3().crossVectors(forward,camera.up).normalize();
+      if(e.key.toLowerCase()==='w'||e.key==='ArrowUp') camera.position.addScaledVector(forward,step);
+      if(e.key.toLowerCase()==='s'||e.key==='ArrowDown') camera.position.addScaledVector(forward,-step);
+      if(e.key.toLowerCase()==='a'||e.key==='ArrowLeft') camera.position.addScaledVector(side,step);
+      if(e.key.toLowerCase()==='d'||e.key==='ArrowRight') camera.position.addScaledVector(side,-step);
+      camera.position.x=THREE.MathUtils.clamp(camera.position.x,-4.5,4.5); camera.position.z=THREE.MathUtils.clamp(camera.position.z,-3.5,3.5);
+    };
+    window.addEventListener('keydown',keys);
+    const resize = () => { if(!el) return; camera.aspect=el.clientWidth/Math.max(el.clientHeight,1); camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth,el.clientHeight); };
+    const observer = new ResizeObserver(resize); observer.observe(el);
+    let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
+    api.current={camera,renderer,scene}; onReady?.();
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
+  }, [view, styleMode, ceiling, onReady]);
+
+  return <div className="scene-host" ref={host} />;
+}
+
+export default function App() {
+  const [imageUrl,setImageUrl]=useState('');
+  const [fileName,setFileName]=useState('');
+  const [view,setView]=useState<ViewMode>('dollhouse');
+  const [styleMode,setStyleMode]=useState<StyleMode>('basic');
+  const [ceiling,setCeiling]=useState(false);
+  const [projectName,setProjectName]=useState('我的第一個 3D 空間');
+  const [notice,setNotice]=useState('上傳家配圖後，即可開始建立空間。');
+  const fileRef=useRef<HTMLInputElement>(null);
+
+  const upload=(file?:File)=>{
+    if(!file)return;
+    if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
+    if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
+    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setNotice('家配圖已載入。此版本先提供可操作的 3D 空間雛形，牆線仍為示意配置。');
+  };
+  useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
+
+  const exportProject=()=>{
+    const data={app:'WANGJIN AI HOME',version:'0.1.0',projectName,fileName,styleMode,view,ceiling,disclaimer:'示意模型，非施工圖或精準掃描重建。'};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
+    setNotice('專案設定 JSON 已匯出。');
+  };
+
+  return <main className="app-shell">
+    <header className="topbar">
+      <a className="brand" href="#"><span className="brand-mark">W</span><span>WANGJIN <b>AI HOME</b><small>SPATIAL DESIGN STUDIO</small></span></a>
+      <div className="top-actions"><span className="free-pill"><i/> FREE BROWSER MODE</span><button className="outline-btn" onClick={exportProject}><Download size={16}/> 匯出專案</button></div>
+    </header>
+    <section className="workspace">
+      <aside className="sidebar">
+        <div className="side-heading"><div><span className="eyebrow">WORKSPACE</span><h1>空間工作室</h1></div><button className="icon-btn" title="說明"><CircleHelp size={18}/></button></div>
+        <label className="field-label">專案名稱</label><input className="project-input" value={projectName} onChange={e=>setProjectName(e.target.value)}/>
+        <div className="section-title">01 / 匯入家配圖</div>
+        <button className="upload-zone" onClick={()=>fileRef.current?.click()}>
+          {imageUrl?<img src={imageUrl} alt="已上傳家配圖"/>:<><span className="upload-icon"><FileImage size={23}/></span><b>上傳家配圖</b><small>JPG、PNG、WebP · 最大 15 MB</small><span className="upload-cta"><Upload size={15}/> 選擇檔案</span></>}
+        </button>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>upload(e.target.files?.[0])}/>
+        {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
+        <div className="section-title">02 / 視覺風格</div>
+        <div className="style-options">
+          <button className={styleMode==='basic'?'style-card active':'style-card'} onClick={()=>setStyleMode('basic')}><span className="style-preview basic-preview"><i/></span><b>基本 3D</b><small>清晰結構模型</small></button>
+          <button className={styleMode==='furnished'?'style-card active':'style-card'} onClick={()=>setStyleMode('furnished')}><span className="style-preview furnished-preview"><i/></span><b>情境家具</b><small>家具配置示意</small></button>
+        </div>
+        <div className="section-title">03 / 空間檢視</div>
+        <div className="toggle-row"><span>顯示天花板</span><button className={ceiling?'switch on':'switch'} onClick={()=>setCeiling(v=>!v)} aria-label="切換天花板"><i/></button></div>
+        <div className="sidebar-note"><WandSparkles size={16}/><span>目前使用瀏覽器端即時 3D，不需付費 AI API。家配圖自動辨識與牆線校正功能將分階段加入。</span></div>
+      </aside>
+      <section className="viewer-column">
+        <div className="viewer-toolbar">
+          <div className="view-tabs"><button className={view==='dollhouse'?'selected':''} onClick={()=>setView('dollhouse')}><Box size={16}/> 立體模型</button><button className={view==='walk'?'selected':''} onClick={()=>setView('walk')}><Eye size={16}/> 室內漫遊</button></div>
+          <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
+        </div>
+        <div className="viewer">
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling}/>
+          <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
+          <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>W A S D / 方向鍵移動 · 目前為漫遊示範</>}</div>
+          <button className="fullscreen-btn" onClick={()=>document.querySelector('.viewer')?.requestFullscreen?.()} title="全螢幕"><Maximize2 size={17}/></button>
+          {!imageUrl&&<div className="empty-overlay"><div className="empty-symbol"><Camera size={30}/></div><b>你的空間，從一張家配圖開始</b><p>先上傳平面配置圖，建立你的第一個 3D 空間。</p><button onClick={()=>fileRef.current?.click()}><Upload size={16}/> 上傳家配圖</button></div>}
+        </div>
+        <div className="bottom-info"><span><i className="info-dot"/> {notice}</span><span className="model-status">MODEL 0.1.0 · LOCAL RENDER</span></div>
+        <div className="disclaimer">※ 目前 3D 牆體為功能展示用示意配置，尚未依上傳圖面自動重建。實際尺寸、牆線、門窗與家具位置需後續辨識及校正。</div>
+      </section>
+    </section>
+    <footer><span>© 2026 WANGJIN AI HOME</span><span>BUILT FOR SPATIAL STORYTELLING</span></footer>
+  </main>;
+}
