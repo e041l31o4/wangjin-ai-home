@@ -1352,7 +1352,15 @@ export default function App() {
           // Evaluate every valid candidate: prefer a position away from the doorway while keeping a gentle bias toward the room center.
           const centerDistance=Math.hypot(candidate.x-room.x,candidate.z-room.z);
           const doorDistance=Math.hypot(candidate.x-doorCenter.x,candidate.z-doorCenter.z);
-          const score=centerDistance*.12-doorDistance*.28+candidateIndex*.001;
+          const roomIsWide=room.width>=room.depth;
+          const itemIsWide=candidate.width>=candidate.depth;
+          const preferredRotation=roomIsWide?0:90;
+          const orientationMismatch=itemIsWide
+            ?(candidate.rotation===preferredRotation?0:.22)
+            :(candidate.rotation===preferredRotation?0:.08);
+          const roomAspect=Math.max(room.width,room.depth)/Math.max(.5,Math.min(room.width,room.depth));
+          const narrowRoomPenalty=roomAspect>2.1&&candidate.rotation!==preferredRotation?.12:0;
+          const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+candidateIndex*.001;
           if(score<acceptedScore){accepted=candidate;acceptedScore=score;}
         }
         if(!accepted){
