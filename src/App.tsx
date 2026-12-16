@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { analyzePlanImage, type PlanAnalysis, type PlanLine } from './lib/plan-analyzer';
-import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
+import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
@@ -182,6 +182,7 @@ export default function App() {
   const [analysis,setAnalysis]=useState<PlanAnalysis|null>(null);
   const [analyzing,setAnalyzing]=useState(false);
   const [approvedLineIndexes,setApprovedLineIndexes]=useState<number[]>([]);
+  const [restoredLines,setRestoredLines]=useState<PlanLine[]>([]);
   const [roomWidth,setRoomWidth]=useState(10);
   const [roomDepth,setRoomDepth]=useState(8);
   const [doorSide,setDoorSide]=useState('south');
@@ -191,12 +192,14 @@ export default function App() {
   const [windowOffset,setWindowOffset]=useState(0.5);
   const [windowWidth,setWindowWidth]=useState(1.5);
   const fileRef=useRef<HTMLInputElement>(null);
+  const projectFileRef=useRef<HTMLInputElement>(null);
+  const activeLines=analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines;
 
   const upload=(file?:File)=>{
     if(!file)return;
     if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
     if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
-    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
+    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setRestoredLines([]); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
     const image = new Image();
     image.onload = () => {
       try {
@@ -214,16 +217,44 @@ export default function App() {
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
   const exportProject=()=>{
-    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[],disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
+    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:activeLines,disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
     setNotice('專案設定 JSON 已匯出。');
+  };
+  const importProject=(file?:File)=>{
+    if(!file)return;
+    if(file.size>2*1024*1024){setNotice('專案 JSON 請小於 2 MB。');return;}
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(String(reader.result));
+        if(data.app!=='WANGJIN AI HOME'||!Array.isArray(data.approvedWallLines))throw new Error('格式不符');
+        const width=Number(data.roomDimensionsMeters?.width),depth=Number(data.roomDimensionsMeters?.depth);
+        if(!Number.isFinite(width)||!Number.isFinite(depth)||width<2||width>40||depth<2||depth>40)throw new Error('尺寸不正確');
+        const lines:PlanLine[]=data.approvedWallLines.filter((line:unknown)=>{const v=line as PlanLine;return v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end;});
+        setProjectName(typeof data.projectName==='string'?data.projectName:'匯入的 3D 空間');
+        setRoomWidth(width);setRoomDepth(depth);
+        setStyleMode(data.styleMode==='furnished'?'furnished':'basic');
+        setView(data.view==='walk'?'walk':'dollhouse');setCeiling(Boolean(data.ceiling));
+        setDoorSide(['north','south','east','west'].includes(data.openings?.door?.side)?data.openings.door.side:'south');
+        setDoorOffset(Math.min(.9,Math.max(.1,Number(data.openings?.door?.offset)||.5)));
+        setDoorWidth(Math.min(2,Math.max(.6,Number(data.openings?.door?.width)||.9)));
+        setWindowSide(['north','south','east','west'].includes(data.openings?.window?.side)?data.openings.window.side:'north');
+        setWindowOffset(Math.min(.9,Math.max(.1,Number(data.openings?.window?.offset)||.5)));
+        setWindowWidth(Math.min(3,Math.max(.5,Number(data.openings?.window?.width)||1.5)));
+        setAnalysis(null);setApprovedLineIndexes([]);setRestoredLines(lines);
+        setNotice('專案設定已匯入；原始家配圖未包含在 JSON 中，請重新上傳圖片以顯示圖面。');
+      }catch{setNotice('無法匯入：請選擇由 WANGJIN AI HOME 匯出的有效專案 JSON。');}
+    };
+    reader.onerror=()=>setNotice('專案檔讀取失敗，請再試一次。');
+    reader.readAsText(file);
   };
 
   return <main className="app-shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">W</span><span>WANGJIN <b>AI HOME</b><small>SPATIAL DESIGN STUDIO</small></span></a>
-      <div className="top-actions"><span className="free-pill"><i/> FREE BROWSER MODE</span><button className="outline-btn" onClick={exportProject}><Download size={16}/> 匯出專案</button></div>
+      <div className="top-actions"><span className="free-pill"><i/> FREE BROWSER MODE</span><button className="outline-btn" onClick={()=>projectFileRef.current?.click()}><FileUp size={16}/> 匯入</button><button className="outline-btn" onClick={exportProject}><Download size={16}/> 匯出專案</button><input ref={projectFileRef} type="file" accept="application/json,.json" hidden onChange={e=>{importProject(e.target.files?.[0]);e.currentTarget.value='';}}/></div>
     </header>
     <section className="workspace">
       <aside className="sidebar">
@@ -285,7 +316,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[]} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
