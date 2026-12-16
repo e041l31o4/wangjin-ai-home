@@ -494,7 +494,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       }
     };
     // Do not invent a rectangular perimeter when a source plan is present.
-    if (!planLines.length) {
+    if (!planLines.length && !wallSegments.length) {
       addHorizontalOpeningWall(-roomDepth/2,'north');
       addVerticalOpeningWall(-roomWidth/2,'west');
       addVerticalOpeningWall(roomWidth/2,'east');
@@ -588,7 +588,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
         }
       }
     };
-    if (!planLines.length) (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
+    if (!planLines.length && !wallSegments.length) (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
     if (wallSegments.length) {
       // Render the complete vector wall graph, retaining diagonal and angled walls.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
