@@ -108,3 +108,9 @@
 /* Keep touch gestures inside the 3D canvas: drag to orbit, pinch to zoom. */
 .scene-host canvas{touch-action:none;cursor:grab}
 .scene-host canvas:active{cursor:grabbing}
+
+/* Quick camera angle presets */
+.camera-presets{display:flex;align-items:center;gap:4px;margin-left:auto}
+.camera-presets button{border:1px solid #dce3e9;background:#fff;color:#667789;border-radius:6px;padding:6px 9px;font-size:10px;cursor:pointer}
+.camera-presets button.active{background:#eaf2f6;border-color:#a9c2d1;color:#315d73;font-weight:700}
+@media(max-width:680px){.viewer-toolbar{flex-wrap:wrap;gap:7px}.camera-presets{order:3;width:100%;margin:0;justify-content:flex-start}.camera-presets button{flex:1;padding:8px 5px}.viewer{min-height:390px;height:calc(100svh - 250px)}}
