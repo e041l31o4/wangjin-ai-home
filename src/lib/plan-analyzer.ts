@@ -146,59 +146,7 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     if(!duplicate)selectedOpenings.push(candidate);
     if(selectedOpenings.length>=10)break;
   }
-  // Suggest enclosed rectangular zones from pairs of horizontal and vertical wall-like runs.
-  // These are reviewable hints only: a floor plan may contain furniture and dimension lines.
-  const horizontal=lines.filter(line=>line.axis==='horizontal');
-  const vertical=lines.filter(line=>line.axis==='vertical');
   const roomCandidates:PlanRoomCandidate[]=[];
-  const coverage=(line:PlanLine,a:number,b:number)=>{
-    const span=Math.max(.001,b-a);
-    const overlap=Math.max(0,Math.min(line.end,b)-Math.max(line.start,a));
-    return Math.min(1,overlap/span);
-  };
-  const covers=(line:PlanLine,a:number,b:number)=>line.start<=a+.045&&line.end>=b-.045&&coverage(line,a,b)>=.84;
-  for(let hi=0;hi<horizontal.length;hi++)for(let hj=hi+1;hj<horizontal.length;hj++){
-    const top=horizontal[hi],bottom=horizontal[hj];
-    const y1=Math.min(top.position,bottom.position),y2=Math.max(top.position,bottom.position),h=y2-y1;
-    if(h<.12||h>.78)continue;
-    for(let vi=0;vi<vertical.length;vi++)for(let vj=vi+1;vj<vertical.length;vj++){
-      const left=vertical[vi],right=vertical[vj];
-      const x1=Math.min(left.position,right.position),x2=Math.max(left.position,right.position),w=x2-x1;
-      const aspect=w/h;
-      if(w<.12||w>.88||h<.12||w*h<.018||aspect<.38||aspect>2.65)continue;
-      if(!covers(top,x1,x2)||!covers(bottom,x1,x2)||!covers(left,y1,y2)||!covers(right,y1,y2))continue;
-      // Score both edge strength and how much of each proposed room boundary is actually supported.
-      // A short furniture edge should not score like a continuous wall spanning the room.
-      const edgeCoverage=(coverage(top,x1,x2)+coverage(bottom,x1,x2)+coverage(left,y1,y2)+coverage(right,y1,y2))/4;
-      const edgeStrength=(top.strength+bottom.strength+left.strength+right.strength)/4;
-      const cornerSlack=(Math.max(0,x1-top.start)+Math.max(0,x1-bottom.start)+Math.max(0,y1-left.start)+Math.max(0,y1-right.start)
-        +Math.max(0,top.end-x2)+Math.max(0,bottom.end-x2)+Math.max(0,left.end-y2)+Math.max(0,right.end-y2))/8;
-      const cornerPenalty=1-Math.min(.18,cornerSlack*.45);
-      const shapePenalty=aspect<.55||aspect>2.1?.82:1;
-      const score=edgeStrength*edgeCoverage*cornerPenalty*shapePenalty;
-      const candidate={x:(x1+x2)/2,y:(y1+y2)/2,width:w,height:h,score};
-      const intersection=(a:PlanRoomCandidate,b:PlanRoomCandidate)=>{
-        const leftEdge=Math.max(a.x-a.width/2,b.x-b.width/2);
-        const rightEdge=Math.min(a.x+a.width/2,b.x+b.width/2);
-        const topEdge=Math.max(a.y-a.height/2,b.y-b.height/2);
-        const bottomEdge=Math.min(a.y+a.height/2,b.y+b.height/2);
-        return Math.max(0,rightEdge-leftEdge)*Math.max(0,bottomEdge-topEdge);
-      };
-      const iou=(a:PlanRoomCandidate,b:PlanRoomCandidate)=>{
-        const overlap=intersection(a,b);
-        return overlap/(a.width*a.height+b.width*b.height-overlap);
-      };
-      const duplicate=roomCandidates.some(existing=>{
-        const overlap=intersection(existing,candidate);
-        const smallerArea=Math.min(existing.width*existing.height,candidate.width*candidate.height);
-        // Nested rectangles often come from furniture outlines inside a real room.
-        // IoU alone misses containment because the smaller rectangle may have low IoU.
-        return iou(existing,candidate)>.68||(smallerArea>0&&overlap/smallerArea>.84);
-      });
-      if(!duplicate)roomCandidates.push(candidate);
-    }
-  }
-  roomCandidates.sort((a,b)=>(b.score*b.width*b.height)-(a.score*a.width*a.height));
   // Do not promote line-pair rectangles into rooms: furniture edges and dimension lines
   // frequently form convincing-looking rectangles that are not actual room boundaries.
   // Room geometry below is sourced only from enclosed floor-region segmentation.
@@ -212,7 +160,7 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   // Bridge small breaks in wall strokes, including typical door gaps in scaled
   // residential plans. Keep the bridge bounded so unrelated room areas are not
   // indiscriminately merged.
-  const bridgeGap=3; // bridge only tiny scan/anti-aliasing breaks; never bridge normal door openings
+  const bridgeGap=Math.max(5,Math.min(28,Math.round(Math.min(width,height)*.026))); // close likely door gaps to separate adjacent enclosed rooms
   const bridgeRuns=(horizontal:boolean)=>{
     const outer=horizontal?height:width,inner=horizontal?width:height;
     for(let a=0;a<outer;a++){
@@ -260,7 +208,7 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     const rw=maxX-minX+1,rh=maxY-minY+1,area=tail;
     if(touchesEdge||rw<width*.075||rh<height*.075||area<width*height*.012)continue;
     const aspect=rw/rh,fill=area/(rw*rh);
-    if(aspect<.30||aspect>3.2||fill<.48)continue;
+    if(aspect<.30||aspect>3.2||fill<.48||rw>width*.88||rh>height*.88||rw*rh>width*height*.55)continue;
     // Require a meaningful proportion of the bounding perimeter to be wall pixels.
     let perimeter=0,dark=0;
     const sample=(x:number,y:number)=>{perimeter++;if(x>=0&&x<width&&y>=0&&y<height&&closed[y*width+x])dark++;};
