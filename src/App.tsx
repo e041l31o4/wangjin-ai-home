@@ -516,6 +516,15 @@ export default function App() {
           <label>空間深度<input type="number" min="2" max="40" step="0.1" value={roomDepth} onChange={e=>setRoomDepth(Math.min(40,Math.max(2,Number(e.target.value)||2)))}/></label>
           <small>依現場或圖面標註輸入整體空間估計尺寸；調整後會同步改變 3D 比例。預設值只是起始參考。</small>
         </div>
+        <div className="section-title">02-1 / 圖面範圍校正</div>
+        <div className="calibration-panel">
+          <p>調整分析框，排除圖面四周留白與標題欄。牆線會依此範圍重新對齊空間比例；不會自動推算真實公分尺寸。</p>
+          <label>左界 <span>{Math.round(planBounds.left*100)}%</span><input type="range" min="0" max={Math.floor((planBounds.right-.2)*100)} value={Math.round(planBounds.left*100)} onChange={e=>setPlanBounds(v=>({...v,left:Math.min(Number(e.target.value)/100,v.right-.2)}))}/></label>
+          <label>右界 <span>{Math.round(planBounds.right*100)}%</span><input type="range" min={Math.ceil((planBounds.left+.2)*100)} max="100" value={Math.round(planBounds.right*100)} onChange={e=>setPlanBounds(v=>({...v,right:Math.max(Number(e.target.value)/100,v.left+.2)}))}/></label>
+          <label>上界 <span>{Math.round(planBounds.top*100)}%</span><input type="range" min="0" max={Math.floor((planBounds.bottom-.2)*100)} value={Math.round(planBounds.top*100)} onChange={e=>setPlanBounds(v=>({...v,top:Math.min(Number(e.target.value)/100,v.bottom-.2)}))}/></label>
+          <label>下界 <span>{Math.round(planBounds.bottom*100)}%</span><input type="range" min={Math.ceil((planBounds.top+.2)*100)} max="100" value={Math.round(planBounds.bottom*100)} onChange={e=>setPlanBounds(v=>({...v,bottom:Math.max(Number(e.target.value)/100,v.top+.2)}))}/></label>
+          <button type="button" onClick={()=>setPlanBounds(DEFAULT_PLAN_BOUNDS)}>重設圖面範圍</button>
+        </div>
         <div className="section-title">03 / 門窗開口</div>
         <div className="opening-panel">
           <b>入口門</b>
