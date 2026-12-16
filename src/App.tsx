@@ -298,8 +298,36 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
           const halfX=(Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth)/2;
           const halfZ=(Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*depth)/2;
           const snap=(value:number)=>Math.round(value/.1)*.1;
-          const nextX=THREE.MathUtils.clamp(snap(point.x+furnitureOffset.x),-roomWidth/2+halfX,roomWidth/2-halfX);
-          const nextZ=THREE.MathUtils.clamp(snap(point.z+furnitureOffset.z),-roomDepth/2+halfZ,roomDepth/2-halfZ);
+          const minX=-roomWidth/2+halfX,maxX=roomWidth/2-halfX;
+          const minZ=-roomDepth/2+halfZ,maxZ=roomDepth/2-halfZ;
+          if(minX>maxX||minZ>maxZ)return;
+          let nextX=THREE.MathUtils.clamp(snap(point.x+furnitureOffset.x),minX,maxX);
+          let nextZ=THREE.MathUtils.clamp(snap(point.z+furnitureOffset.z),minZ,maxZ);
+          // Snap gently to room boundaries for clean, flush placement.
+          const edgeSnap=(value:number,low:number,high:number)=>Math.abs(value-low)<.14?low:Math.abs(value-high)<.14?high:value;
+          nextX=edgeSnap(nextX,minX,maxX);nextZ=edgeSnap(nextZ,minZ,maxZ);
+          // Snap beside another editable item when the perpendicular ranges overlap.
+          let bestX=nextX,bestZ=nextZ,bestDistance=.14;
+          for(const other of furnitureMeshes){
+            if(other===movingFurniture)continue;
+            const ow=Number(other.userData.width)||1,od=Number(other.userData.depth)||1;
+            const oa=Number(other.userData.rotation||0)*Math.PI/180;
+            const ohx=(Math.abs(Math.cos(oa))*ow+Math.abs(Math.sin(oa))*od)/2;
+            const ohz=(Math.abs(Math.sin(oa))*ow+Math.abs(Math.cos(oa))*od)/2;
+            if(Math.abs(nextZ-other.position.z)<halfZ+ohz){
+              for(const candidate of [other.position.x-halfX-ohx,other.position.x+halfX+ohx]){
+                const distance=Math.abs(candidate-nextX);
+                if(distance<bestDistance&&candidate>=minX&&candidate<=maxX){bestX=candidate;bestDistance=distance;}
+              }
+            }
+            if(Math.abs(nextX-other.position.x)<halfX+ohx){
+              for(const candidate of [other.position.z-halfZ-ohz,other.position.z+halfZ+ohz]){
+                const distance=Math.abs(candidate-nextZ);
+                if(distance<bestDistance&&candidate>=minZ&&candidate<=maxZ){bestZ=candidate;bestDistance=distance;}
+              }
+            }
+          }
+          nextX=bestX;nextZ=bestZ;
           const overlaps=furnitureMeshes.some(other=>{
             if(other===movingFurniture)return false;
             const ow=Number(other.userData.width)||1,od=Number(other.userData.depth)||1;
