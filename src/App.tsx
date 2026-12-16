@@ -1667,7 +1667,7 @@ export default function App() {
     void savePlanImage(file).catch(()=>setNotice('圖片已載入，但瀏覽器無法保存原圖；請保留原始檔備份。'));
     const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setRestoredLines([]); setAnalyzing(true); setNotice('家配圖已載入，正在啟動 AI 格局辨識…');
     const image = new Image();
-    image.onload = () => {
+    image.onload = async () => {
       try {
         const result = await analyzePlanImageAI(image,setNotice);
         const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);
