@@ -14,7 +14,7 @@ async function savePlanImage(file:File):Promise<void>{const db=await openImageDb
 async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
 async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
 
-function Scene({ view, styleMode, ceiling, planLines, rooms, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
+function Scene({ view, styleMode, ceiling, planLines, rooms, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
 
@@ -133,12 +133,12 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, roomWidth, roomDept
       roof.position.y = wallH + .02; scene.add(roof);
     }
 
-    const target = new THREE.Vector3(0, 1, 0);
+    const target = new THREE.Vector3(focusRoom?.x ?? 0, 1, focusRoom?.z ?? 0);
     let dragging = false, lastX = 0, lastY = 0, azimuth = Math.PI/4, elevation = .55, distance = Math.max(roomWidth,roomDepth)*1.65;
     let walkYaw = 0, walkPitch = 0;
     const updateCamera = () => {
       if (view === 'walk') {
-        camera.position.set(0, 1.65, THREE.MathUtils.clamp(roomDepth * 0.28, -roomDepth/2 + .5, roomDepth/2 - .5));
+        camera.position.set(focusRoom?.x ?? 0, 1.65, THREE.MathUtils.clamp((focusRoom?.z ?? 0) + Math.min(1.2, (focusRoom?.depth ?? roomDepth) * .28), -roomDepth/2 + .5, roomDepth/2 - .5));
         camera.rotation.order = 'YXZ';
         camera.rotation.set(walkPitch, walkYaw, 0);
       } else {
@@ -184,7 +184,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, roomWidth, roomDept
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, focusRoom]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -212,6 +212,8 @@ export default function App() {
   const [windowOffset,setWindowOffset]=useState(0.5);
   const [windowWidth,setWindowWidth]=useState(1.5);
   const [rooms,setRooms]=useState<RoomZone[]>([]);
+  const [selectedRoomId,setSelectedRoomId]=useState('');
+  const focusRoom=rooms.find(room=>room.id===selectedRoomId)??null;
   const fileRef=useRef<HTMLInputElement>(null);
   const projectFileRef=useRef<HTMLInputElement>(null);
   const activeLines=useMemo(()=>analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines,[analysis,approvedLineIndexes,restoredLines]);
@@ -274,7 +276,7 @@ export default function App() {
     setStyleMode('basic');setView('dollhouse');setCeiling(false);
     setDoorSide('south');setDoorOffset(.5);setDoorWidth(.9);
     setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);
-    setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);setRooms([]);setImageUrl('');setFileName('');
+    setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);setRooms([]);setSelectedRoomId('');setImageUrl('');setFileName('');
     void deletePlanImage().catch(()=>setNotice('設定已重設，但本機圖片清除失敗。'));
     setNotice('工作階段與本機家配圖已重設；新的預設工作階段將重新儲存。');
   };
@@ -328,7 +330,7 @@ export default function App() {
         setWindowSide(['north','south','east','west'].includes(data.openings?.window?.side)?data.openings.window.side:'north');
         setWindowOffset(Math.min(.9,Math.max(.1,Number(data.openings?.window?.offset)||.5)));
         setWindowWidth(Math.min(3,Math.max(.5,Number(data.openings?.window?.width)||1.5)));
-        setAnalysis(null);setApprovedLineIndexes([]);setRestoredLines(lines);setRooms(Array.isArray(data.rooms)?data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12):[]);
+        setAnalysis(null);setApprovedLineIndexes([]);setRestoredLines(lines);const importedRooms=Array.isArray(data.rooms)?data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12):[];setRooms(importedRooms);setSelectedRoomId('');
         setNotice('專案設定已匯入；原始家配圖未包含在 JSON 中，請重新上傳圖片以顯示圖面。');
       }catch{setNotice('無法匯入：請選擇由 WANGJIN AI HOME 匯出的有效專案 JSON。');}
     };
@@ -390,9 +392,9 @@ export default function App() {
         <div className="section-title">05 / 房間分區</div>
         <div className="room-editor">
           <p>新增房間區域，設定名稱與中心位置、長寬。分區會以半透明色塊標示在 3D 地板上；尺寸為手動概念配置。</p>
-          <button type="button" className="room-add" disabled={rooms.length>=12} onClick={()=>setRooms(current=>[...current,{id:crypto.randomUUID(),name:'新房間',x:0,z:0,width:Math.min(3,roomWidth),depth:Math.min(3,roomDepth)}])}>＋ 新增房間區域</button>
+          <button type="button" className="room-add" disabled={rooms.length>=12} onClick={()=>setRooms(current=>{const room={id:crypto.randomUUID(),name:'新房間',x:0,z:0,width:Math.min(3,roomWidth),depth:Math.min(3,roomDepth)};setSelectedRoomId(room.id);return [...current,room];})}>＋ 新增房間區域</button>
           {rooms.map((room,index)=><div className="room-card" key={room.id}>
-            <div className="room-card-head"><b>房間 {index+1}</b><button type="button" onClick={()=>setRooms(current=>current.filter(r=>r.id!==room.id))}>刪除</button></div>
+            <div className="room-card-head"><b>房間 {index+1}</b><div><button type="button" onClick={()=>setSelectedRoomId(room.id)}>定位／進入</button><button type="button" onClick={()=>{setRooms(current=>current.filter(r=>r.id!==room.id));if(selectedRoomId===room.id)setSelectedRoomId('');}}>刪除</button></div></div>
             <label>房間名稱<input value={room.name} maxLength={20} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,name:e.target.value}:r))}/></label>
             <div className="room-grid">
               <label>中心 X（m）<input type="number" step=".1" min={-roomWidth/2} max={roomWidth/2} value={room.x} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,x:Math.min(roomWidth/2,Math.max(-roomWidth/2,Number(e.target.value)||0))}:r))}/></label>
@@ -401,7 +403,7 @@ export default function App() {
               <label>深度（m）<input type="number" min=".5" max={roomDepth} step=".1" value={room.depth} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,depth:Math.min(roomDepth,Math.max(.5,Number(e.target.value)||.5))}:r))}/></label>
             </div>
           </div>)}
-          <small>目前支援最多 12 個手動分區。分區不會自動形成隔間牆，需搭配牆線設定；超出外牆的部分會被裁切於視覺範圍外。</small>
+          <small>點「定位／進入」可將立體視角聚焦到該房間；切換室內漫遊時也會從該房間附近開始。分區不會自動形成隔間牆。</small>
         </div>
         <div className="section-title">06 / 視覺風格</div>
         <div className="style-options">
@@ -418,7 +420,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
