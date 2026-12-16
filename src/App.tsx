@@ -8,6 +8,8 @@ type StyleMode = 'basic' | 'furnished';
 type SurfaceMode = 'oak' | 'light' | 'stone';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
+type PlanBounds = {left:number;right:number;top:number;bottom:number};
+const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
 
 const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
 const IMAGE_STORE='assets';
@@ -16,7 +18,7 @@ async function savePlanImage(file:File):Promise<void>{const db=await openImageDb
 async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
 async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
 
-function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; surfaceMode: SurfaceMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
+function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; surfaceMode: SurfaceMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
@@ -135,17 +137,23 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     addHorizontalOpeningWall(roomDepth/2,'south');
     if (planLines.length) {
       // Convert approved normalized image segments into conceptual 3D partitions.
+      const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
+      const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
       for (const line of planLines) {
         if (line.axis === 'horizontal') {
-          const length = Math.max(0.25, (line.end - line.start) * roomWidth);
-          const x = -roomWidth/2 + ((line.start + line.end) / 2) * roomWidth;
-          const z = -roomDepth/2 + line.position * roomDepth;
-          addWall(length, wallH, 0.13, x, wallH / 2, z);
+          const start=mapX(line.start),end=mapX(line.end),position=mapZ(line.position);
+          const length=(end-start)*roomWidth;
+          if(length<.12||line.position<planBounds.top||line.position>planBounds.bottom)continue;
+          const x=-roomWidth/2+(start+end)*.5*roomWidth;
+          const z=-roomDepth/2+position*roomDepth;
+          addWall(length,wallH,.13,x,wallH/2,z);
         } else {
-          const length = Math.max(0.25, (line.end - line.start) * roomDepth);
-          const x = -roomWidth/2 + line.position * roomWidth;
-          const z = -roomDepth/2 + ((line.start + line.end) / 2) * roomDepth;
-          addWall(0.13, wallH, length, x, wallH / 2, z);
+          const start=mapZ(line.start),end=mapZ(line.end),position=mapX(line.position);
+          const length=(end-start)*roomDepth;
+          if(length<.12||line.position<planBounds.left||line.position>planBounds.right)continue;
+          const x=-roomWidth/2+position*roomWidth;
+          const z=-roomDepth/2+(start+end)*.5*roomDepth;
+          addWall(.13,wallH,length,x,wallH/2,z);
         }
       }
     } else {
@@ -280,7 +288,7 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -308,6 +316,7 @@ export default function App() {
   const [windowSide,setWindowSide]=useState('north');
   const [windowOffset,setWindowOffset]=useState(0.5);
   const [windowWidth,setWindowWidth]=useState(1.5);
+  const [planBounds,setPlanBounds]=useState<PlanBounds>(DEFAULT_PLAN_BOUNDS);
   const [rooms,setRooms]=useState<RoomZone[]>([]);
   const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
   const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?{...item,x,z}:item));
@@ -339,6 +348,7 @@ export default function App() {
           if(['north','south','east','west'].includes(data.windowSide))setWindowSide(data.windowSide);
           if(Number.isFinite(data.windowOffset))setWindowOffset(data.windowOffset);
           if(Number.isFinite(data.windowWidth))setWindowWidth(data.windowWidth);
+          if(data.planBounds&&[data.planBounds.left,data.planBounds.right,data.planBounds.top,data.planBounds.bottom].every(Number.isFinite)&&data.planBounds.left>=0&&data.planBounds.top>=0&&data.planBounds.right<=1&&data.planBounds.bottom<=1&&data.planBounds.right-data.planBounds.left>=.2&&data.planBounds.bottom-data.planBounds.top>=.2)setPlanBounds(data.planBounds);
           setLastSaved(typeof data.savedAt==='string'?data.savedAt:'上次工作階段');
           setNotice('已恢復上次工作階段，正在檢查本機保存的家配圖…');
         }
@@ -368,15 +378,15 @@ export default function App() {
   useEffect(()=>{
     if(!sessionReady)return;
     const savedAt=new Date().toLocaleString('zh-TW',{hour12:false});
-    const data={app:'WANGJIN AI HOME',projectName,roomWidth,roomDepth,styleMode,surfaceMode,view,ceiling,lines:activeLines,rooms,furnitureItems,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,savedAt};
+    const data={app:'WANGJIN AI HOME',projectName,roomWidth,roomDepth,styleMode,surfaceMode,view,ceiling,lines:activeLines,rooms,furnitureItems,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,planBounds,savedAt};
     try{localStorage.setItem('wangjin-ai-home-session-v1',JSON.stringify(data));setLastSaved(savedAt);}catch{setNotice('瀏覽器儲存空間不足；請匯出 JSON 備份專案。');}
-  },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,rooms,furnitureItems,surfaceMode]);
+  },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,planBounds,rooms,furnitureItems,surfaceMode]);
   const clearLocalSession=()=>{
     localStorage.removeItem('wangjin-ai-home-session-v1');
     setProjectName('我的第一個 3D 空間');setRoomWidth(10);setRoomDepth(8);
     setStyleMode('basic');setSurfaceMode('oak');setView('dollhouse');setCeiling(false);
     setDoorSide('south');setDoorOffset(.5);setDoorWidth(.9);
-    setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);
+    setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);setPlanBounds(DEFAULT_PLAN_BOUNDS);
     setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);setRooms([]);setFurnitureItems([]);setSelectedRoomId('');setImageUrl('');setFileName('');
     void deletePlanImage().catch(()=>setNotice('設定已重設，但本機圖片清除失敗。'));
     setNotice('工作階段與本機家配圖已重設；新的預設工作階段將重新儲存。');
@@ -405,7 +415,7 @@ export default function App() {
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
   const exportProject=()=>{
-    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,surfaceMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:activeLines,rooms,furnitureItems,disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
+    const data={app:'WANGJIN AI HOME',version:'0.3.0',projectName,fileName,styleMode,surfaceMode,view,ceiling,planImageBounds:planBounds,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:activeLines,rooms,furnitureItems,disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
     setNotice('專案設定 JSON 已匯出。');
@@ -423,6 +433,7 @@ export default function App() {
         const lines:PlanLine[]=data.approvedWallLines.filter((line:unknown)=>{const v=line as PlanLine;return v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end;});
         setProjectName(typeof data.projectName==='string'?data.projectName:'匯入的 3D 空間');
         setRoomWidth(width);setRoomDepth(depth);
+        const bounds=data.planImageBounds;if(bounds&&[bounds.left,bounds.right,bounds.top,bounds.bottom].every(Number.isFinite)&&bounds.left>=0&&bounds.top>=0&&bounds.right<=1&&bounds.bottom<=1&&bounds.right-bounds.left>=.2&&bounds.bottom-bounds.top>=.2)setPlanBounds(bounds);else setPlanBounds(DEFAULT_PLAN_BOUNDS);
         setStyleMode(data.styleMode==='furnished'?'furnished':'basic');setSurfaceMode(['oak','light','stone'].includes(data.surfaceMode)?data.surfaceMode:'oak');
         setView(data.view==='walk'?'walk':'dollhouse');setCeiling(Boolean(data.ceiling));
         setDoorSide(['north','south','east','west'].includes(data.openings?.door?.side)?data.openings.door.side:'south');
@@ -578,7 +589,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} surfaceMode={surfaceMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode} surfaceMode={surfaceMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
