@@ -195,7 +195,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     if(styleMode==='furnished'){
       for(const item of furnitureItems){
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),new THREE.MeshStandardMaterial({color:item.color,roughness:.78}));
-        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;scene.add(mesh);furnitureMeshes.push(mesh);
+        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;scene.add(mesh);furnitureMeshes.push(mesh);
       }
     }
 
@@ -225,7 +225,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     };
     updateCamera();
     const down = (e: PointerEvent) => {
-      const hit=styleMode==='furnished'?furnitureHit(e):null;
+      const hit=styleMode==='furnished'&&view==='dollhouse'?furnitureHit(e):null;
       if(hit?.object instanceof THREE.Mesh){
         movingFurniture=hit.object;furnitureStart={x:movingFurniture.position.x,z:movingFurniture.position.z};
         const point=new THREE.Vector3();raycaster.ray.intersectPlane(dragPlane,point);
@@ -238,8 +238,8 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
       if(movingFurniture){
         pointerPosition(e);const point=new THREE.Vector3();
         if(raycaster.ray.intersectPlane(dragPlane,point)){
-          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+movingFurniture.geometry.parameters.width/2,roomWidth/2-movingFurniture.geometry.parameters.width/2);
-          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+movingFurniture.geometry.parameters.depth/2,roomDepth/2-movingFurniture.geometry.parameters.depth/2);
+          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+(Number(movingFurniture.userData.width)||1)/2,roomWidth/2-movingFurniture.geometry.parameters.width/2);
+          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+(Number(movingFurniture.userData.depth)||1)/2,roomDepth/2-movingFurniture.geometry.parameters.depth/2);
         }return;
       }
       if (!dragging) return;
