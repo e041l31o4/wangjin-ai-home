@@ -1464,8 +1464,24 @@ export default function App() {
           if(canPlace(chair,room))placed.push(chair);
         }
         if(template.kind==='dining-table'){
-          const chairGap=.55;const chairSpots=[[accepted.x-accepted.width/2-chairGap,accepted.z,90],[accepted.x+accepted.width/2+chairGap,accepted.z,90],[accepted.x,accepted.z-accepted.depth/2-chairGap,0],[accepted.x,accepted.z+accepted.depth/2+chairGap,0]];
-          for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
+          // Place four chairs as one dining set. Keep 55cm of clear pull-out space
+          // between the table edge and each chair footprint; do not leave a partial set.
+          const chairPullOut=.55,chairHalf=.25;
+          const chairCenterOffset=chairPullOut+chairHalf;
+          const chairSpots=[
+            {x:accepted.x-accepted.width/2-chairCenterOffset,z:accepted.z,rotation:90},
+            {x:accepted.x+accepted.width/2+chairCenterOffset,z:accepted.z,rotation:90},
+            {x:accepted.x,z:accepted.z-accepted.depth/2-chairCenterOffset,rotation:0},
+            {x:accepted.x,z:accepted.z+accepted.depth/2+chairCenterOffset,rotation:0}
+          ];
+          const diningChairs:FurnitureItem[]=chairSpots.map(spot=>({
+            id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',
+            x:spot.x,z:spot.z,width:.48,depth:.5,height:.88,rotation:spot.rotation,color:'#8b7764'
+          }));
+          const groupFits=diningChairs.every(chair=>inside(chair,room)&&!nearDoor(chair,room)&&!nearWindow(chair,room)&&!placed.some(other=>furnitureOverlap(chair,other)))
+            &&diningChairs.every((chair,index)=>diningChairs.slice(index+1).every(other=>!furnitureOverlap(chair,other)));
+          if(groupFits)placed.push(...diningChairs);
+          else placementIssues.push(room.name+'｜餐桌組：四張餐椅與 55cm 拉椅空間無法完整容納，請調整餐桌尺寸或房間分區');
         }
         if(template.kind==='bed'){
           // Treat the bed and its two bedside tables as one coordinated group.
