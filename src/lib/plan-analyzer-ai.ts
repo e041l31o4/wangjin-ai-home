@@ -1,5 +1,5 @@
 import { vectorize } from './floorplan-vectorize';
-import type { PlanAnalysis, PlanLine, PlanOpeningCandidate, PlanRoomCandidate } from './plan-analyzer';
+import type { PlanAnalysis, PlanLine, PlanOpeningCandidate, PlanRoomCandidate, PlanWallSegment } from './plan-analyzer';
 
 const MODEL_URL = 'https://raw.githubusercontent.com/thatguywhodoestecheverysatnight/FloorPlanNet/main/web/public/models/floorplannet_lite.onnx';
 const MEAN = [0.485, 0.456, 0.406];
@@ -171,6 +171,22 @@ export async function analyzePlanImageAI(
     rdpWall: 0.25,
   });
 
+  // Preserve every detected wall centerline in original image coordinates, including diagonal segments.
+  // The 3D renderer consumes these vectors directly instead of dropping non-Manhattan geometry.
+  const wallSegments: PlanWallSegment[] = geometry.walls.flatMap((wall): PlanWallSegment[] => {
+    const dx=wall.p2[0]-wall.p1[0], dy=wall.p2[1]-wall.p1[1];
+    const length=Math.hypot(dx,dy);
+    if(length<6)return [];
+    return [{
+      x1:source.left+(wall.p1[0]/width)*source.normWidth,
+      y1:source.top+(wall.p1[1]/height)*source.normHeight,
+      x2:source.left+(wall.p2[0]/width)*source.normWidth,
+      y2:source.top+(wall.p2[1]/height)*source.normHeight,
+      thickness:wall.thickness,
+      strength:length/Math.max(width,height),
+    }];
+  });
+
   // The 3D renderer currently supports axis-aligned wall segments. Keep the
   // source image coordinate system intact; never invent a rectangular outline.
   const localLines: PlanLine[] = geometry.walls.flatMap<PlanLine>((wall): PlanLine[] => {
@@ -263,10 +279,11 @@ export async function analyzePlanImageAI(
     width: Math.max(1, Math.round(image.naturalWidth * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
     height: Math.max(1, Math.round(image.naturalHeight * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
     lines,
+    wallSegments,
     roomCandidates,
     openingCandidates,
     confidence: meanConfidence > 0.82 ? 'high' : meanConfidence > 0.62 ? 'medium' : 'low',
     engine: 'semantic-ai',
-    note: '已先裁切圖面留白，再以 768px AI 分割並向量化：牆線 ' + lines.length + ' 段、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
+    note: '已先裁切圖面留白，再以 768px AI 分割並向量化：牆線 ' + wallSegments.length + ' 段（含斜向牆）、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
   };
 }
