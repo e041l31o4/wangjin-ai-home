@@ -461,6 +461,14 @@ export default function App() {
           <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
           <p>{analysis.note}</p>
           <small>此為瀏覽器端影像處理，不呼叫付費 AI。候選線不等於已確認的牆體。</small>
+          <div className="room-candidate-panel">
+            <b>房間輪廓建議（需人工確認）</b>
+            <small>系統依橫直牆線交會推測封閉矩形，可能把家具或尺寸線誤判為房間。</small>
+            {analysis.roomCandidates.length===0?<small>目前沒有足夠線段形成封閉房間輪廓；可手動新增房間分區。</small>:analysis.roomCandidates.map((candidate,index)=><div className="room-candidate" key={index}>
+              <span>候選 {index+1} · {Math.round(candidate.width*100)}% × {Math.round(candidate.height*100)}%</span>
+              <button type="button" disabled={rooms.length>=12} onClick={()=>{const width=Math.max(.8,Math.min(roomWidth*.85,candidate.width*roomWidth));const depth=Math.max(.8,Math.min(roomDepth*.85,candidate.height*roomDepth));const room={id:crypto.randomUUID(),name:'辨識房間 '+(rooms.length+1),x:(candidate.x-.5)*roomWidth,z:(candidate.y-.5)*roomDepth,width,depth};setRooms(current=>[...current,room].slice(0,12));setSelectedRoomId(room.id);setNotice('已加入房間輪廓建議，請檢查位置、尺寸與房門設定。');}}>加入房間</button>
+            </div>)}
+          </div>
         </div>}
         {analysis&&<div className="line-editor">
           <div className="line-editor-head"><b>04 / 牆線採用設定</b><span>{approvedLineIndexes.length} / {analysis.lines.length} 已採用</span></div>
