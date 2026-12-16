@@ -15,9 +15,11 @@ async function savePlanImage(file:File):Promise<void>{const db=await openImageDb
 async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
 async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
 
-function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
+function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
+  const furnitureMoveRef=useRef(onFurnitureMove);
+  furnitureMoveRef.current=onFurnitureMove;
 
   useEffect(() => {
     const el = host.current;
@@ -189,10 +191,11 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
       }
     }
 
+    const furnitureMeshes:THREE.Mesh[]=[];
     if(styleMode==='furnished'){
       for(const item of furnitureItems){
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),new THREE.MeshStandardMaterial({color:item.color,roughness:.78}));
-        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;scene.add(mesh);furnitureMeshes.push(mesh);
       }
     }
 
@@ -206,6 +209,10 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     const target = new THREE.Vector3(focusRoom?.x ?? 0, 1, focusRoom?.z ?? 0);
     let dragging = false, lastX = 0, lastY = 0, azimuth = Math.PI/4, elevation = .55, distance = Math.max(roomWidth,roomDepth)*1.65;
     let walkYaw = 0, walkPitch = 0;
+    const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+    let movingFurniture:THREE.Mesh|null=null, furnitureOffset=new THREE.Vector3(), furnitureStart:{x:number;z:number}|null=null;
+    const pointerPosition=(e:PointerEvent)=>{const rect=renderer.domElement.getBoundingClientRect();pointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);};
+    const furnitureHit=(e:PointerEvent)=>{pointerPosition(e);return raycaster.intersectObjects(furnitureMeshes,false)[0]??null;};
     const updateCamera = () => {
       if (view === 'walk') {
         camera.position.set(focusRoom?.x ?? 0, 1.65, THREE.MathUtils.clamp((focusRoom?.z ?? 0) + Math.min(1.2, (focusRoom?.depth ?? roomDepth) * .28), -roomDepth/2 + .5, roomDepth/2 - .5));
@@ -217,8 +224,24 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
       }
     };
     updateCamera();
-    const down = (e: PointerEvent) => { dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); };
+    const down = (e: PointerEvent) => {
+      const hit=styleMode==='furnished'?furnitureHit(e):null;
+      if(hit?.object instanceof THREE.Mesh){
+        movingFurniture=hit.object;furnitureStart={x:movingFurniture.position.x,z:movingFurniture.position.z};
+        const point=new THREE.Vector3();raycaster.ray.intersectPlane(dragPlane,point);
+        furnitureOffset.set(movingFurniture.position.x-point.x,0,movingFurniture.position.z-point.z);
+        renderer.domElement.setPointerCapture(e.pointerId);return;
+      }
+      dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId);
+    };
     const move = (e: PointerEvent) => {
+      if(movingFurniture){
+        pointerPosition(e);const point=new THREE.Vector3();
+        if(raycaster.ray.intersectPlane(dragPlane,point)){
+          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+movingFurniture.geometry.parameters.width/2,roomWidth/2-movingFurniture.geometry.parameters.width/2);
+          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+movingFurniture.geometry.parameters.depth/2,roomDepth/2-movingFurniture.geometry.parameters.depth/2);
+        }return;
+      }
       if (!dragging) return;
       const dx=e.clientX-lastX, dy=e.clientY-lastY;
       if (view === 'walk') {
@@ -232,7 +255,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
       }
       lastX=e.clientX; lastY=e.clientY;
     };
-    const up = () => { dragging=false; };
+    const up = () => { if(movingFurniture&&furnitureStart){const id=String(movingFurniture.userData.furnitureId);furnitureMoveRef.current(id,movingFurniture.position.x,movingFurniture.position.z);}movingFurniture=null;furnitureStart=null;dragging=false; };
     const wheel = (e: WheelEvent) => { if(view==='dollhouse'){distance=THREE.MathUtils.clamp(distance+e.deltaY*.012,Math.max(roomWidth,roomDepth)*.75,Math.max(roomWidth,roomDepth)*3.2);updateCamera();} };
     renderer.domElement.addEventListener('pointerdown',down); renderer.domElement.addEventListener('pointermove',move); renderer.domElement.addEventListener('pointerup',up); renderer.domElement.addEventListener('pointercancel',up); renderer.domElement.addEventListener('wheel',wheel);
     const keys = (e: KeyboardEvent) => {
@@ -254,7 +277,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom, styleMode]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -283,6 +306,7 @@ export default function App() {
   const [windowWidth,setWindowWidth]=useState(1.5);
   const [rooms,setRooms]=useState<RoomZone[]>([]);
   const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
+  const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?{...item,x,z}:item));
   const [selectedRoomId,setSelectedRoomId]=useState('');
   const focusRoom=rooms.find(room=>room.id===selectedRoomId)??null;
   const fileRef=useRef<HTMLInputElement>(null);
@@ -463,7 +487,7 @@ export default function App() {
         </div>
         <div className="section-title">06 / 家具編輯</div>
         <div className="room-editor furniture-editor">
-          <p>切換至「家具配置」模式後，可新增家具並調整位置、尺寸、旋轉角度與顏色。家具位置以空間中心為原點。</p>
+          <p>切換至「家具配置」模式後，可直接在 3D 畫面拖曳家具移動，也可調整尺寸、旋轉角度與顏色。家具位置以空間中心為原點。</p>
           <div className="furniture-add-row">
             <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={()=>setFurnitureItems(items=>[...items,{id:crypto.randomUUID(),name:'新家具',x:0,z:0,width:1.2,depth:.7,height:.75,rotation:0,color:'#b8a18a'}])}>＋ 新增家具</button>
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
@@ -516,9 +540,9 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
-          <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
+          <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
             <button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}))} aria-label="前進">↑</button>
             <div><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'a'}))} aria-label="左移">←</button><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'s'}))} aria-label="後退">↓</button><button onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'d'}))} aria-label="右移">→</button></div>
