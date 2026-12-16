@@ -61,10 +61,66 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     const sun = new THREE.DirectionalLight(0xffffff, 2.3);
     sun.position.set(7, 13, 8); sun.castShadow = true; scene.add(sun);
 
-    const floorColors:Record<SurfaceMode,string>={oak:'#c7ad8c',light:'#e1e5e8',stone:'#92999e'};
-    const wallColors:Record<SurfaceMode,string>={oak:'#f0e9df',light:'#f8fafc',stone:'#dedbd4'};
-    const floorMat = new THREE.MeshStandardMaterial({ color: floorColors[surfaceMode], roughness: 0.88 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: wallColors[surfaceMode], roughness: 0.92 });
+    const floorColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
+    const wallColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
+    const makeSurfaceTexture=(kind:SurfaceMode)=>{
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+      const ctx=canvas.getContext('2d');
+      if(!ctx)return null;
+      if(kind==='oak'){
+        ctx.fillStyle='#c7ad8c';ctx.fillRect(0,0,512,512);
+        for(let row=0;row<4;row++){
+          const offset=row%2?-92:0;
+          for(let x=offset;x<512;x+=184){
+            ctx.fillStyle=['#c9b08f','#bfa582','#d0b895','#c3aa89'][(row+Math.abs(Math.floor(x/184)))%4];
+            ctx.fillRect(x+1,row*128+1,182,126);
+            ctx.strokeStyle='rgba(92,65,42,.22)';ctx.lineWidth=2;ctx.strokeRect(x+1,row*128+1,182,126);
+            for(let g=0;g<9;g++){
+              const gx=x+12+g*19,gy=row*128+12+(g%3)*31;
+              ctx.strokeStyle='rgba(105,76,49,'+(.08+(g%3)*.025)+')';ctx.lineWidth=1;
+              ctx.beginPath();ctx.moveTo(gx,gy);ctx.bezierCurveTo(gx+18,gy-5,gx+35,gy+8,gx+58,gy+2);ctx.stroke();
+            }
+          }
+        }
+      }else if(kind==='light'){
+        ctx.fillStyle='#e4e7e8';ctx.fillRect(0,0,512,512);
+        for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
+          ctx.fillStyle=(x/128+y/128)%2?'#e9ebec':'#dfe3e5';ctx.fillRect(x+2,y+2,124,124);
+          ctx.strokeStyle='rgba(110,120,126,.24)';ctx.lineWidth=2;ctx.strokeRect(x+2,y+2,124,124);
+        }
+      }else{
+        ctx.fillStyle='#969b9e';ctx.fillRect(0,0,512,512);
+        for(let i=0;i<1450;i++){
+          const x=(i*97)%512,y=(i*193)%512,r=1+(i%5);
+          ctx.fillStyle=i%2?'rgba(255,255,255,.10)':'rgba(47,54,58,.09)';
+          ctx.beginPath();ctx.ellipse(x,y,r*2,r,((i%7)*Math.PI)/7,0,Math.PI*2);ctx.fill();
+        }
+        for(let i=0;i<18;i++){
+          ctx.strokeStyle='rgba(65,72,76,.10)';ctx.lineWidth=2+i%3;
+          ctx.beginPath();ctx.moveTo((i*71)%512,0);ctx.bezierCurveTo((i*37)%512,160,(i*113)%512,340,(i*59)%512,512);ctx.stroke();
+        }
+      }
+      const texture=new THREE.CanvasTexture(canvas);
+      texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.repeat.set(Math.max(1,roomWidth/3),Math.max(1,roomDepth/3));
+      texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+      return texture;
+    };
+    const floorTexture=makeSurfaceTexture(surfaceMode);
+    const wallCanvas=document.createElement('canvas');wallCanvas.width=wallCanvas.height=256;
+    const wallCtx=wallCanvas.getContext('2d');
+    if(wallCtx){
+      wallCtx.fillStyle=wallColors[surfaceMode];wallCtx.fillRect(0,0,256,256);
+      for(let i=0;i<1800;i++){
+        const x=(i*73)%256,y=(i*151)%256;
+        wallCtx.fillStyle=i%2?'rgba(255,255,255,.055)':'rgba(105,98,88,.035)';
+        wallCtx.fillRect(x,y,1+(i%3),1+(i%2));
+      }
+    }
+    const wallTexture=new THREE.CanvasTexture(wallCanvas);wallTexture.colorSpace=THREE.SRGBColorSpace;
+    wallTexture.wrapS=wallTexture.wrapT=THREE.RepeatWrapping;wallTexture.repeat.set(2,2);
+    const floorMat = new THREE.MeshStandardMaterial({ color: floorColors[surfaceMode], map:floorTexture, roughness: surfaceMode==='stone'?.68:.88 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColors[surfaceMode], map:wallTexture, roughness: 0.92 });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, 0.18, roomDepth), floorMat);
     floor.position.y = -0.09; floor.receiveShadow = true; scene.add(floor);
     for(const room of rooms){
