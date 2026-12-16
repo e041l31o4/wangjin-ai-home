@@ -275,6 +275,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         }
       }else{
         const sillY=1.0,topY=2.12,midY=(sillY+topY)/2,glassH=topY-sillY;
+        const face=side==='north'||side==='west'?1:-1;
         if(horizontal){
           put(width,glassH,.025,center,midY,zPlane,glassMat);
           put(width+.08,frameWidth,depth,center,sillY,zPlane,frameMat);
@@ -282,6 +283,11 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           put(frameWidth,glassH,depth,center-width/2,midY,zPlane,frameMat);
           put(frameWidth,glassH,depth,center+width/2,midY,zPlane,frameMat);
           put(.045,glassH,.035,center,midY,zPlane,frameMat);
+          // Projecting sill, slim upper casing and a metallic sash latch.
+          put(width+.2,.075,.19,center,sillY-.075,zPlane+face*.045,frameMat);
+          put(width+.12,.055,.105,center,topY+.065,zPlane+face*.035,frameMat);
+          put(.035,.2,.045,center+width*.2,midY,zPlane+face*.075,metalMat);
+          put(.09,.035,.055,center+width*.2,midY-.08,zPlane+face*.075,metalMat);
         }else{
           put(.025,glassH,width, xPlane,midY,center,glassMat);
           put(depth,frameWidth,width+.08,xPlane,sillY,center,frameMat);
@@ -289,6 +295,11 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           put(depth,glassH,frameWidth,xPlane,midY,center-width/2,frameMat);
           put(depth,glassH,frameWidth,xPlane,midY,center+width/2,frameMat);
           put(.035,glassH,.045,xPlane,midY,center,frameMat);
+          // Projecting sill, slim upper casing and a metallic sash latch.
+          put(.19,.075,width+.2,xPlane+face*.045,sillY-.075,center,frameMat);
+          put(.105,.055,width+.12,xPlane+face*.035,topY+.065,center,frameMat);
+          put(.045,.2,.035,xPlane+face*.075,midY,center+width*.2,metalMat);
+          put(.055,.035,.09,xPlane+face*.075,midY-.08,center+width*.2,metalMat);
         }
       }
     };
