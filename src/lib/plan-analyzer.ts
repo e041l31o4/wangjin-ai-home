@@ -6,7 +6,7 @@ export type PlanLine = {
   strength: number;
 };
 
-export type PlanAnalysis = {
+export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number };\n\nexport type PlanAnalysis = {
   width: number;
   height: number;
   lines: PlanLine[];
@@ -77,10 +77,32 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   scan('horizontal', height, width);
   scan('vertical', width, height);
   const lines = proposals.sort((a, b) => b.strength - a.strength).slice(0, 36);
+  // Suggest enclosed rectangular zones from pairs of horizontal and vertical wall-like runs.
+  // These are reviewable hints only: a floor plan may contain furniture and dimension lines.
+  const horizontal=lines.filter(line=>line.axis==='horizontal');
+  const vertical=lines.filter(line=>line.axis==='vertical');
+  const roomCandidates:PlanRoomCandidate[]=[];
+  const covers=(line:PlanLine,a:number,b:number)=>line.start<=a+.045&&line.end>=b-.045;
+  for(let hi=0;hi<horizontal.length;hi++)for(let hj=hi+1;hj<horizontal.length;hj++){
+    const top=horizontal[hi],bottom=horizontal[hj];
+    const y1=Math.min(top.position,bottom.position),y2=Math.max(top.position,bottom.position),h=y2-y1;
+    if(h<.12||h>.78)continue;
+    for(let vi=0;vi<vertical.length;vi++)for(let vj=vi+1;vj<vertical.length;vj++){
+      const left=vertical[vi],right=vertical[vj];
+      const x1=Math.min(left.position,right.position),x2=Math.max(left.position,right.position),w=x2-x1;
+      if(w<.12||w>.88||w*h<.018)continue;
+      if(!covers(top,x1,x2)||!covers(bottom,x1,x2)||!covers(left,y1,y2)||!covers(right,y1,y2))continue;
+      const score=(top.strength+bottom.strength+left.strength+right.strength)/4;
+      const duplicate=roomCandidates.some(r=>Math.abs(r.x-(x1+x2)/2)<.035&&Math.abs(r.y-(y1+y2)/2)<.035&&Math.abs(r.width-w)<.07&&Math.abs(r.height-h)<.07);
+      if(!duplicate)roomCandidates.push({x:(x1+x2)/2,y:(y1+y2)/2,width:w,height:h,score});
+    }
+  }
+  roomCandidates.sort((a,b)=>b.score*a.width*a.height-a.score*b.width*b.height);
+  const selectedRooms=roomCandidates.slice(0,12);
   const strong = lines.filter(line => line.strength > 0.12).length;
   const confidence: PlanAnalysis['confidence'] = strong >= 12 ? 'high' : strong >= 5 ? 'medium' : 'low';
   return {
-    width, height, lines, confidence,
+    width, height, lines, roomCandidates:selectedRooms, confidence,
     note: lines.length
       ? '已找出長條深色線段候選，並標出大致起訖位置；文字、家具輪廓及尺寸線仍可能混入，請逐條確認。'
       : '尚未找到明顯長線段。請使用清晰、正向拍攝且對比明顯的平面圖。',
