@@ -1034,7 +1034,7 @@ export default function App() {
         if(blocking)warnings.push(`${item.name}：檯面前方備料及操作空間受「${blocking.name}」阻擋，建議保留約 0.9m`);
       }
       if(item.kind==='fridge'){
-        const access:FurnitureItem={...item,id:'fridge-access-check',x:item.x+Math.sin(item.rotation*Math.PI/180)*(item.depth/2+.42),z:item.z+Math.cos(item.rotation*Math.PI/180)*(item.depth/2+.42),width:item.width*.9,depth:.84};
+        const access:FurnitureItem={...item,id:'fridge-access-check',x:item.x+Math.sin(item.rotation*Math.PI/180)*(item.depth/2+.42),z:item.z+Math.cos(item.rotation*Math.PI/180)*(item.depth/2+.42),width:item.width*.9,depth:.84,rotation:item.rotation};
         const blocking=furnitureItems.find(other=>other.id!==item.id&&other.kind!=='kitchen-counter'&&furnitureOverlap(access,other));
         if(blocking)warnings.push(`${item.name}：冰箱前方開門及取物空間受「${blocking.name}」阻擋，建議保留約 0.84m`);
         const counter=furnitureItems.find(other=>other.kind==='kitchen-counter'&&other.name.includes(item.name.split('｜')[1]??''));
@@ -1218,7 +1218,7 @@ export default function App() {
           if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
           if(template.kind==='kitchen-counter'&&!kitchenCounterAccessClear(candidate,placed)){failedApplianceAccess=true;continue;}
           if(template.kind==='fridge'){
-            const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84};
+            const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84,rotation:candidate.rotation};
             if(placed.some(other=>other.kind!=='kitchen-counter'&&furnitureOverlap(access,other))){failedApplianceAccess=true;continue;}
             const counter=placed.find(other=>other.kind==='kitchen-counter');
             if(counter&&!kitchenCounterAccessClear(counter,[...placed,candidate])){failedApplianceAccess=true;continue;}
