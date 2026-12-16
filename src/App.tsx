@@ -1322,7 +1322,12 @@ export default function App() {
           }
         }
         let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false,failedAccess=false,failedApplianceAccess=false;
-        for(const spot of candidates){
+        let acceptedScore=Number.POSITIVE_INFINITY;
+        const doorSide=room.doorSide??'north',doorOffset=room.doorOffset??.5;
+        const doorCenter=doorSide==='north'||doorSide==='south'
+          ?{x:room.x-room.width/2+room.width*doorOffset,z:room.z+(doorSide==='north'?-room.depth/2:room.depth/2)}
+          :{x:room.x+(doorSide==='west'?-room.width/2:room.width/2),z:room.z-room.depth/2+room.depth*doorOffset};
+        for(const [candidateIndex,spot] of candidates.entries()){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
           if(!inside(candidate,room)){failedBounds=true;continue;}
           if(nearDoor(candidate,room)){failedDoor=true;continue;}
@@ -1344,7 +1349,11 @@ export default function App() {
             const tv=placed.find(other=>other.kind==='tv-cabinet'&&other.name.startsWith(prefix));
             if((sofa&&furnitureClearanceOverlap(candidate,sofa,.35))||(tv&&furnitureClearanceOverlap(candidate,tv,.4))){failedOverlap=true;continue;}
           }
-          accepted=candidate;break;
+          // Evaluate every valid candidate: prefer a position away from the doorway while keeping a gentle bias toward the room center.
+          const centerDistance=Math.hypot(candidate.x-room.x,candidate.z-room.z);
+          const doorDistance=Math.hypot(candidate.x-doorCenter.x,candidate.z-doorCenter.z);
+          const score=centerDistance*.12-doorDistance*.28+candidateIndex*.001;
+          if(score<acceptedScore){accepted=candidate;acceptedScore=score;}
         }
         if(!accepted){
           const reason=failedApplianceAccess?'冰箱或廚具前方操作空間不足':failedAccess?'設備前方使用／進出空間不足，請調整位置或縮小設備':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
