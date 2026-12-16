@@ -79,3 +79,6 @@
 
 
 .calibration-panel{display:grid;gap:9px;padding:11px;border:1px solid #dce5eb;border-radius:10px;background:#f7fafc}.calibration-panel p{margin:0;color:#718092;font-size:10px;line-height:1.55}.calibration-panel label{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;color:#586c7d;font-size:11px}.calibration-panel label span{color:#315e78;font-variant-numeric:tabular-nums}.calibration-panel input{grid-column:1/-1;width:100%;accent-color:#315e78}.calibration-panel>button{justify-self:start;border:1px solid #cbd9e2;border-radius:6px;background:#fff;color:#315e78;padding:6px 9px;font-size:10px;cursor:pointer}
+
+
+.wall-line-tuning{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:7px;width:100%;padding:8px 9px;background:#f5f8fa;border:1px solid #e3e9ee;border-radius:7px}.wall-line-tuning>div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:8px;color:#637382;font-size:10px}.wall-line-tuning input[type=range]{width:100%;min-width:0;accent-color:#315e78;margin:0}.line-item{flex-wrap:wrap;align-items:center}.line-item .wall-line-tuning{flex-basis:100%}
