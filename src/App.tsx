@@ -1009,14 +1009,15 @@ export default function App() {
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.includes(item.name.split('｜')[1]??''));
         if(tv){
           const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),dx=tv.x-item.x,dz=tv.z-item.z;
-          const sofaHalf=Math.abs(nx*Math.cos(angle)+nz*Math.sin(angle))*item.depth/2+Math.abs(nx*Math.sin(angle)-nz*Math.cos(angle))*item.width/2;
-          const tvAngle=tv.rotation*Math.PI/180;
-          const tvHalf=Math.abs(nx*Math.cos(tvAngle)+nz*Math.sin(tvAngle))*tv.depth/2+Math.abs(nx*Math.sin(tvAngle)-nz*Math.cos(tvAngle))*tv.width/2;
+          const sofaHalf=item.depth/2;
+          const tvAngle=tv.rotation*Math.PI/180,diff=angle-tvAngle;
+          const tvHalf=Math.abs(Math.sin(diff))*tv.width/2+Math.abs(Math.cos(diff))*tv.depth/2;
           const distance=Math.abs(dx*nx+dz*nz)-sofaHalf-tvHalf;
           const lateral=Math.abs(dx*(-nz)+dz*nx);
+          const lateralLimit=item.width/2+Math.abs(Math.cos(diff))*tv.width/2+Math.abs(Math.sin(diff))*tv.depth/2;
           if(distance<1.2)warnings.push(`${item.name} 與電視櫃：估算觀看距離約 ${Math.max(0,distance).toFixed(2)}m，可能太近`);
           else if(distance>3.5)warnings.push(`${item.name} 與電視櫃：估算觀看距離約 ${distance.toFixed(2)}m，可能太遠`);
-          if(lateral>Math.max(.65,(item.width+tv.width)/2))warnings.push(`${item.name} 與電視櫃：兩者中心偏移較大，建議調整觀看方向`);
+          if(lateral>lateralLimit)warnings.push(`${item.name} 與電視櫃：兩者中心偏移較大，建議調整觀看方向`);
         }
       }
       if(item.kind==='chair'&&item.name.includes('餐椅')){
