@@ -1107,7 +1107,7 @@ export default function App() {
           }
         }
         if(template.kind==='wardrobe'){
-          const bed=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜雙人床');
+          const bed=placed.find(item=>item.kind==='bed'&&item.name.startsWith('智慧配置｜'+room.name+'｜'));
           if(bed){
             const rotated=bed.rotation===90;
             const gap=bed.depth/2+template.depth/2+.72;
