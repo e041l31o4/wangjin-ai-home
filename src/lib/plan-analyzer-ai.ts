@@ -71,7 +71,7 @@ function cropPlanContent(image: HTMLImageElement) {
   const boxWidth = maxX - minX + 1, boxHeight = maxY - minY + 1;
   // Do not crop when content already fills the page; avoid trimming edge walls.
   if (boxWidth > sourceWidth * 0.97 && boxHeight > sourceHeight * 0.97) {
-    return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false };
+    return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false, left: 0, top: 0, normWidth: 1, normHeight: 1 };
   }
   const margin = Math.max(8, Math.round(Math.max(boxWidth, boxHeight) * 0.035));
   minX = Math.max(0, minX - margin); minY = Math.max(0, minY - margin);
