@@ -188,7 +188,13 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
         const overlap=intersection(a,b);
         return overlap/(a.width*a.height+b.width*b.height-overlap);
       };
-      const duplicate=roomCandidates.some(existing=>iou(existing,candidate)>.68);
+      const duplicate=roomCandidates.some(existing=>{
+        const overlap=intersection(existing,candidate);
+        const smallerArea=Math.min(existing.width*existing.height,candidate.width*candidate.height);
+        // Nested rectangles often come from furniture outlines inside a real room.
+        // IoU alone misses containment because the smaller rectangle may have low IoU.
+        return iou(existing,candidate)>.68||(smallerArea>0&&overlap/smallerArea>.84);
+      });
       if(!duplicate)roomCandidates.push(candidate);
     }
   }
@@ -203,7 +209,10 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
       const bottomEdge=Math.min(existing.y+existing.height/2,candidate.y+candidate.height/2);
       const overlap=Math.max(0,rightEdge-leftEdge)*Math.max(0,bottomEdge-topEdge);
       const union=existing.width*existing.height+candidate.width*candidate.height-overlap;
-      return union>0&&overlap/union>.52;
+      const smallerArea=Math.min(existing.width*existing.height,candidate.width*candidate.height);
+      // Suppress near-identical and strongly-contained proposals while retaining
+      // genuinely adjacent rooms whose rectangles only meet at their boundaries.
+      return union>0&&(overlap/union>.52||(smallerArea>0&&overlap/smallerArea>.84));
     });
     if(!overlaps)selectedRooms.push(candidate);
     if(selectedRooms.length===12)break;
