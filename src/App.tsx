@@ -408,6 +408,22 @@ export default function App() {
   const [planBounds,setPlanBounds]=useState<PlanBounds>(DEFAULT_PLAN_BOUNDS);
   const [rooms,setRooms]=useState<RoomZone[]>([]);
   const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
+  const [selectedFurnitureIds,setSelectedFurnitureIds]=useState<string[]>([]);
+  const selectedFurniture=furnitureItems.filter(item=>selectedFurnitureIds.includes(item.id));
+  const duplicateSelectedFurniture=()=>{
+    const roomLeft=-roomWidth/2,roomRight=roomWidth/2,roomBack=-roomDepth/2,roomFront=roomDepth/2;
+    const copies=selectedFurniture.slice(0,60-furnitureItems.length).map((item,index)=>({...item,id:crypto.randomUUID(),name:`${item.name} 複本`,x:Math.max(roomLeft+item.width/2,Math.min(roomRight-item.width/2,item.x+.35+(index%3)*.12)),z:Math.max(roomBack+item.depth/2,Math.min(roomFront-item.depth/2,item.z+.35))}));
+    setFurnitureItems(items=>[...items,...copies]);setSelectedFurnitureIds(copies.map(item=>item.id));
+  };
+  const mirrorSelectedFurniture=()=>{
+    if(!selectedFurniture.length)return;
+    const center=selectedFurniture.reduce((sum,item)=>sum+item.x,0)/selectedFurniture.length;
+    setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,2*center-item.x)),rotation:(360-item.rotation)%360}:item));
+  };
+  const moveSelectedFurniture=(dx:number,dz:number)=>{
+    if(!selectedFurniture.length)return;
+    setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,Math.round((item.x+dx)*10)/10)),z:Math.max(-roomDepth/2+item.depth/2,Math.min(roomDepth/2-item.depth/2,Math.round((item.z+dz)*10)/10))}:item));
+  };
   const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?{...item,x,z}:item));
   const [selectedRoomId,setSelectedRoomId]=useState('');
   const focusRoom=rooms.find(room=>room.id===selectedRoomId)??null;
@@ -641,8 +657,23 @@ export default function App() {
             <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={()=>setFurnitureItems(items=>[...items,{id:crypto.randomUUID(),name:'新家具',x:0,z:0,width:1.2,depth:.7,height:.75,rotation:0,color:'#b8a18a'}])}>＋ 新增家具</button>
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
           </div>
+          <div className="furniture-bulk-tools">
+            <div className="room-card-head"><b>多選操作</b><small>已選 {selectedFurnitureIds.length} 件</small></div>
+            <div className="furniture-add-row">
+              <button type="button" disabled={!selectedFurniture.length||furnitureItems.length>=60} onClick={duplicateSelectedFurniture}>複製所選</button>
+              <button type="button" disabled={!selectedFurniture.length} onClick={mirrorSelectedFurniture}>左右鏡像</button>
+              <button type="button" disabled={!selectedFurniture.length} onClick={()=>{setFurnitureItems(items=>items.filter(item=>!selectedFurnitureIds.includes(item.id)));setSelectedFurnitureIds([]);}}>刪除所選</button>
+            </div>
+            <div className="furniture-add-row">
+              <button type="button" disabled={!selectedFurniture.length} onClick={()=>moveSelectedFurniture(-.2,0)}>← 整組左移</button>
+              <button type="button" disabled={!selectedFurniture.length} onClick={()=>moveSelectedFurniture(.2,0)}>整組右移 →</button>
+              <button type="button" disabled={!selectedFurniture.length} onClick={()=>moveSelectedFurniture(0,-.2)}>↑ 整組上移</button>
+              <button type="button" disabled={!selectedFurniture.length} onClick={()=>moveSelectedFurniture(0,.2)}>↓ 整組下移</button>
+            </div>
+            <button type="button" onClick={()=>setSelectedFurnitureIds(selectedFurnitureIds.length===furnitureItems.length?[]:furnitureItems.map(item=>item.id))}>{selectedFurnitureIds.length===furnitureItems.length?'取消全選':'全選家具'}</button>
+          </div>
           {furnitureItems.map((item,index)=><div className="room-card" key={item.id}>
-            <div className="room-card-head"><b>家具 {index+1}</b><button type="button" onClick={()=>setFurnitureItems(items=>items.filter(f=>f.id!==item.id))}>刪除</button></div>
+            <div className="room-card-head"><label className="furniture-select"><input type="checkbox" checked={selectedFurnitureIds.includes(item.id)} onChange={e=>setSelectedFurnitureIds(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))}/> <b>家具 {index+1}</b></label><button type="button" onClick={()=>{setFurnitureItems(items=>items.filter(f=>f.id!==item.id));setSelectedFurnitureIds(ids=>ids.filter(id=>id!==item.id));}}>刪除</button></div>
             <label>名稱<input value={item.name} maxLength={20} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,name:e.target.value}:f))}/></label>
             <div className="room-grid">
               <label>X 位置<input type="number" step=".1" value={item.x} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,x:Math.max(-roomWidth/2,Math.min(roomWidth/2,Number(e.target.value)||0))}:f))}/></label>
