@@ -50,6 +50,11 @@ function clampFurnitureToFloor(item:FurnitureItem,roomWidth:number,roomDepth:num
   const minZ=-roomDepth/2+halfZ,maxZ=roomDepth/2-halfZ;
   return {...item,x:minX>maxX?0:Math.max(minX,Math.min(maxX,item.x)),z:minZ>maxZ?0:Math.max(minZ,Math.min(maxZ,item.z))};
 }
+function furnitureClearanceOverlap(a:FurnitureItem,b:FurnitureItem,gap:number){
+  const expanded:FurnitureItem={...a,width:a.width+gap*2,depth:a.depth+gap*2};
+  return furnitureOverlap(expanded,b);
+}
+
 function furnitureOverlap(a:FurnitureItem,b:FurnitureItem){
   const ac=furnitureCorners(a),bc=furnitureCorners(b);
   const axes=[{x:Math.cos(a.rotation*Math.PI/180),z:-Math.sin(a.rotation*Math.PI/180)},{x:Math.sin(a.rotation*Math.PI/180),z:Math.cos(a.rotation*Math.PI/180)},{x:Math.cos(b.rotation*Math.PI/180),z:-Math.sin(b.rotation*Math.PI/180)},{x:Math.sin(b.rotation*Math.PI/180),z:Math.cos(b.rotation*Math.PI/180)}];
@@ -1005,6 +1010,14 @@ export default function App() {
         const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
         if(blocking)warnings.push(`${item.name}：前方開櫃空間受「${blocking.name}」阻擋，建議保留至少 0.65m`);
       }
+      if(item.kind==='box'&&item.name.includes('茶几')){
+        const roomName=item.name.split('｜')[1]??'';
+        const prefix='智慧配置｜'+roomName+'｜';
+        const sofa=furnitureItems.find(other=>other.kind==='sofa'&&other.name.startsWith(prefix));
+        const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.startsWith(prefix));
+        if(sofa&&furnitureClearanceOverlap(item,sofa,.35))warnings.push(`${item.name}：與沙發間距不足 0.35m，可能影響坐下及起身動線`);
+        if(tv&&furnitureClearanceOverlap(item,tv,.4))warnings.push(`${item.name}：與電視櫃間距不足 0.4m，建議保留取物及清潔空間`);
+      }
       if(item.kind==='sofa'){
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.includes(item.name.split('｜')[1]??''));
         if(tv){
@@ -1174,6 +1187,12 @@ export default function App() {
           if(nearDoor(candidate,room)){failedDoor=true;continue;}
           if(nearWindow(candidate,room)){failedWindow=true;continue;}
           if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
+          if(template.name==='茶几'){
+            const prefix='智慧配置｜'+room.name+'｜';
+            const sofa=placed.find(other=>other.kind==='sofa'&&other.name.startsWith(prefix));
+            const tv=placed.find(other=>other.kind==='tv-cabinet'&&other.name.startsWith(prefix));
+            if((sofa&&furnitureClearanceOverlap(candidate,sofa,.35))||(tv&&furnitureClearanceOverlap(candidate,tv,.4))){failedOverlap=true;continue;}
+          }
           accepted=candidate;break;
         }
         if(!accepted){
