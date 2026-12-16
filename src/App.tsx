@@ -9,7 +9,7 @@ type SurfaceMode = 'oak' | 'light' | 'stone';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
-type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'box';
+type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'curtain'|'ceiling-light'|'plant'|'box';
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
 const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string}[]=[
   {kind:'bed',name:'雙人床',width:1.8,depth:2,height:.38,color:'#d7c2aa'},
@@ -20,6 +20,9 @@ const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:numbe
   {kind:'tv-cabinet',name:'電視櫃',width:1.6,depth:.42,height:.52,color:'#a58b70'},
   {kind:'desk',name:'書桌',width:1.2,depth:.62,height:.76,color:'#a98562'},
   {kind:'kitchen-counter',name:'廚具檯面',width:1.8,depth:.62,height:.9,color:'#b8a18a'},
+  {kind:'curtain',name:'落地窗簾',width:1.8,depth:.16,height:2.35,color:'#d8d1c5'},
+  {kind:'ceiling-light',name:'吸頂燈',width:.48,depth:.48,height:.14,color:'#e8dfc7'},
+  {kind:'plant',name:'室內植栽',width:.5,depth:.5,height:1.25,color:'#638b62'},
   {kind:'box',name:'自訂方塊',width:1.2,depth:.7,height:.75,color:'#b8a18a'}
 ];
 type PlanBounds = {left:number;right:number;top:number;bottom:number};
@@ -269,6 +272,14 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
           detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
         };
         const kind=item.kind??'box',w=item.width,d=item.depth,h=item.height;
+        const addSphere=(radius:number,x:number,y:number,z:number,color:string)=>{
+          const detail=new THREE.Mesh(new THREE.SphereGeometry(radius,12,10),new THREE.MeshStandardMaterial({color,roughness:.82}));
+          detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
+        };
+        const addCylinder=(radiusTop:number,radiusBottom:number,height:number,x:number,y:number,z:number,color:string)=>{
+          const detail=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,20),new THREE.MeshStandardMaterial({color,roughness:.65}));
+          detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
+        };
         if(kind==='bed'){
           addDetail(w*.78,.055,d*.28,0,h/2+.03,-d*.31,'#f5f0e8');
           addDetail(w*.34,.07,d*.18,-w*.25,h/2+.065,-d*.34,'#ffffff');
@@ -294,7 +305,23 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
         }else if(kind==='kitchen-counter'){
           addDetail(w*.98,.055,d*.98,0,h*.48,0,'#e7e5df');
           addDetail(w*.28,.018,d*.25,w*.2,h*.52,0,'#777f84');
+        }else if(kind==='curtain'){
+          addDetail(w*.98,.055,d*.7,0,h*.48,0,'#8b7966');
+          const folds= Math.max(5,Math.min(13,Math.round(w*6)));
+          for(let i=0;i<folds;i++){const x=-w*.44+(w*.88*i/Math.max(1,folds-1));addDetail(w*.055,h*.9,d*.55,x,0,0,i%2?'#e6dfd4':'#c9c0b4');}
+        }else if(kind==='ceiling-light'){
+          addCylinder(.16,.2,.07,0,h*.1,0,'#f4edda');
+          addCylinder(.09,.09,.04,0,h*.34,0,'#fff8df');
+          addSphere(.07,0,h*.15,0,'#fff4c8');
+        }else if(kind==='plant'){
+          addCylinder(.16,.21,.28,0,-h*.36,0,'#a66f50');
+          addCylinder(.025,.035,h*.55,0,h*.02,0,'#557b4e');
+          addSphere(.2,0,h*.28,0,'#4f8757');
+          addSphere(.15,-w*.2,h*.2,d*.05,'#6d9c62');
+          addSphere(.16,w*.19,h*.18,-d*.04,'#3f754c');
+          addSphere(.13,w*.04,h*.43,d*.03,'#78a86c');
         }
+        if(kind==='ceiling-light')mesh.position.y=wallH-.16;
         furnitureMeshes.push(mesh);
       }
     }
