@@ -6,7 +6,7 @@ export type PlanLine = {
   strength: number;
 };
 
-export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number };
+export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number; adjacentTo?:number[] };
 export type PlanOpeningCandidate = { axis:'horizontal'|'vertical'; position:number; start:number; end:number; gap:number; score:number; side:'north'|'south'|'east'|'west'|null };
 
 export type PlanAnalysis = {
@@ -217,11 +217,23 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     if(!overlaps)selectedRooms.push(candidate);
     if(selectedRooms.length===12)break;
   }
+  // Estimate adjacency between accepted room rectangles. This is a geometric hint,
+  // not proof of a real doorway or shared structural wall.
+  const roomAdjacency=selectedRooms.map(()=>[] as number[]);
+  for(let i=0;i<selectedRooms.length;i++)for(let j=i+1;j<selectedRooms.length;j++){
+    const a=selectedRooms[i],b=selectedRooms[j];
+    const verticalOverlap=Math.max(0,Math.min(a.y+a.height/2,b.y+b.height/2)-Math.max(a.y-a.height/2,b.y-b.height/2));
+    const horizontalOverlap=Math.max(0,Math.min(a.x+a.width/2,b.x+b.width/2)-Math.max(a.x-a.width/2,b.x-b.width/2));
+    const shareVerticalEdge=(Math.abs(a.x+a.width/2-(b.x-b.width/2))<=.025||Math.abs(b.x+b.width/2-(a.x-a.width/2))<=.025)&&verticalOverlap>.08;
+    const shareHorizontalEdge=(Math.abs(a.y+a.height/2-(b.y-b.height/2))<=.025||Math.abs(b.y+b.height/2-(a.y-a.height/2))<=.025)&&horizontalOverlap>.08;
+    if(shareVerticalEdge||shareHorizontalEdge){roomAdjacency[i].push(j);roomAdjacency[j].push(i);}
+  }
+  const roomsWithAdjacency=selectedRooms.map((room,index)=>({...room,adjacentTo:roomAdjacency[index]}));
   const strong = lines.filter(line => line.strength > 0.12).length;
   const contrast = Math.max(...gray) - Math.min(...gray);
   const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
   return {
-    width, height, lines, roomCandidates:selectedRooms, openingCandidates:selectedOpenings, confidence,
+    width, height, lines, roomCandidates:roomsWithAdjacency, openingCandidates:selectedOpenings, confidence,
     note: lines.length
       ? '已找出長條深色線段候選，並標出大致起訖位置；文字、家具輪廓及尺寸線仍可能混入，請逐條確認。'
       : '尚未找到明顯長線段。請使用清晰、正向拍攝且對比明顯的平面圖。',
