@@ -398,6 +398,15 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         }else if(roomType==='living'){
           place(Math.min(2,usableW*.68),.42,Math.min(.78,usableD*.3),0,-usableD*.22,'#9b8068');
           place(Math.min(1,usableW*.42),.22,Math.min(.48,usableD*.2),0,usableD*.3,'#d0b99d');
+          // Add a compact TV console and a separate upright screen opposite the sofa.
+          const tvWidth=Math.max(.45,Math.min(1.35,usableW*.58)),tvZ=front-.2;
+          place(tvWidth,.48,.32,0,usableD*.39,'#a58b70');
+          const screen=new THREE.Mesh(new THREE.BoxGeometry(tvWidth*.94,.76,.075),new THREE.MeshStandardMaterial({color:'#171d24',roughness:.32,metalness:.18}));
+          screen.position.set(cx,1.22,THREE.MathUtils.clamp(tvZ,back+.16,front-.12));screen.castShadow=true;scene.add(screen);
+          const display=new THREE.Mesh(new THREE.BoxGeometry(tvWidth*.88,.66,.012),new THREE.MeshStandardMaterial({color:'#263d4c',emissive:'#101c27',emissiveIntensity:.22,roughness:.2,metalness:.12}));
+          display.position.set(cx,1.23,screen.position.z+.044);scene.add(display);
+          const statusLight=new THREE.Mesh(new THREE.BoxGeometry(.045,.012,.008),new THREE.MeshStandardMaterial({color:'#8ac8dc',emissive:'#3d91b2',emissiveIntensity:.45}));
+          statusLight.position.set(cx,screen.position.y-.365,screen.position.z+.045);scene.add(statusLight);
         }else if(roomType==='dining'){
           place(Math.min(1.45,usableW*.58),.76,Math.min(.82,usableD*.42),0,0,'#a98562');
           const chairW=fit(.28,usableW*.24),chairD=fit(.28,usableD*.24);
