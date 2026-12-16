@@ -62,7 +62,7 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     sun.position.set(7, 13, 8); sun.castShadow = true; scene.add(sun);
 
     const floorColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
-    const wallColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
+    const wallColors:Record<SurfaceMode,string>={oak:'#f0e9df',light:'#f8fafc',stone:'#dedbd4'};
     const makeSurfaceTexture=(kind:SurfaceMode)=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
       const ctx=canvas.getContext('2d');
