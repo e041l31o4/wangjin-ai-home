@@ -199,24 +199,10 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     }
   }
   roomCandidates.sort((a,b)=>(b.score*b.width*b.height)-(a.score*a.width*a.height));
-  // Keep the strongest non-overlapping room proposals rather than nested duplicates.
+  // Do not promote line-pair rectangles into rooms: furniture edges and dimension lines
+  // frequently form convincing-looking rectangles that are not actual room boundaries.
+  // Room geometry below is sourced only from enclosed floor-region segmentation.
   const selectedRooms:PlanRoomCandidate[]=[];
-  for(const candidate of roomCandidates){
-    const overlaps=selectedRooms.some(existing=>{
-      const leftEdge=Math.max(existing.x-existing.width/2,candidate.x-candidate.width/2);
-      const rightEdge=Math.min(existing.x+existing.width/2,candidate.x+candidate.width/2);
-      const topEdge=Math.max(existing.y-existing.height/2,candidate.y-candidate.height/2);
-      const bottomEdge=Math.min(existing.y+existing.height/2,candidate.y+candidate.height/2);
-      const overlap=Math.max(0,rightEdge-leftEdge)*Math.max(0,bottomEdge-topEdge);
-      const union=existing.width*existing.height+candidate.width*candidate.height-overlap;
-      const smallerArea=Math.min(existing.width*existing.height,candidate.width*candidate.height);
-      // Suppress near-identical and strongly-contained proposals while retaining
-      // genuinely adjacent rooms whose rectangles only meet at their boundaries.
-      return union>0&&(overlap/union>.52||(smallerArea>0&&overlap/smallerArea>.84));
-    });
-    if(!overlaps)selectedRooms.push(candidate);
-    if(selectedRooms.length===12)break;
-  }
   // Detect enclosed bright floor regions inside dark wall strokes. This complements
   // line-pair rectangles and is less sensitive to furniture/dimension lines.
   // A tiny 3px closing bridges anti-aliased wall breaks without closing normal doorways.
@@ -226,7 +212,7 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   // Bridge small breaks in wall strokes, including typical door gaps in scaled
   // residential plans. Keep the bridge bounded so unrelated room areas are not
   // indiscriminately merged.
-  const bridgeGap=Math.max(3,Math.min(30,Math.round(Math.min(width,height)*.026)));
+  const bridgeGap=3; // bridge only tiny scan/anti-aliasing breaks; never bridge normal door openings
   const bridgeRuns=(horizontal:boolean)=>{
     const outer=horizontal?height:width,inner=horizontal?width:height;
     for(let a=0;a<outer;a++){
@@ -274,14 +260,14 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     const rw=maxX-minX+1,rh=maxY-minY+1,area=tail;
     if(touchesEdge||rw<width*.075||rh<height*.075||area<width*height*.012)continue;
     const aspect=rw/rh,fill=area/(rw*rh);
-    if(aspect<.30||aspect>3.2||fill<.28)continue;
+    if(aspect<.30||aspect>3.2||fill<.48)continue;
     // Require a meaningful proportion of the bounding perimeter to be wall pixels.
     let perimeter=0,dark=0;
     const sample=(x:number,y:number)=>{perimeter++;if(x>=0&&x<width&&y>=0&&y<height&&closed[y*width+x])dark++;};
     for(let x=minX;x<=maxX;x+=Math.max(1,Math.floor(rw/80))){sample(x,minY-1);sample(x,maxY+1);}
     for(let y=minY;y<=maxY;y+=Math.max(1,Math.floor(rh/80))){sample(minX-1,y);sample(maxX+1,y);}
     const enclosure=perimeter?dark/perimeter:0;
-    if(enclosure<.22)continue;
+    if(enclosure<.38)continue;
     const candidate={x:(minX+maxX+1)/(2*width),y:(minY+maxY+1)/(2*height),width:rw/width,height:rh/height,score:Math.min(.3,.08+enclosure*.18+fill*.04)};
     const duplicate=selectedRooms.some(existing=>{
       const overlap=Math.max(0,Math.min(existing.x+existing.width/2,candidate.x+candidate.width/2)-Math.max(existing.x-existing.width/2,candidate.x-candidate.width/2))
