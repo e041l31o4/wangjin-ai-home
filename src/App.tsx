@@ -295,10 +295,10 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+w/2,roomWidth/2-w/2);
       const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+d/2,roomDepth/2-d/2);
       const left=cx-w/2,right=cx+w/2,near=cz-d/2,far=cz+d/2;
-      if(near>-roomDepth/2+.18)requestPartition('h',near,left,right,room,'north');
-      if(far<roomDepth/2-.18)requestPartition('h',far,left,right,room,'south');
-      if(left>-roomWidth/2+.18)requestPartition('v',left,near,far,room,'west');
-      if(right<roomWidth/2-.18)requestPartition('v',right,near,far,room,'east');
+      if(near>-roomDepth/2+.18)requestPartition('h',near,left,right,room,'north');else addRoomWindowVisual('h',near,left,right,room,'north');
+      if(far<roomDepth/2-.18)requestPartition('h',far,left,right,room,'south');else addRoomWindowVisual('h',far,left,right,room,'south');
+      if(left>-roomWidth/2+.18)requestPartition('v',left,near,far,room,'west');else addRoomWindowVisual('v',left,near,far,room,'west');
+      if(right<roomWidth/2-.18)requestPartition('v',right,near,far,room,'east');else addRoomWindowVisual('v',right,near,far,room,'east');
     }
     // Merge collinear overlapping/adjacent room edges into one physical wall.
     // Door requests are retained as positions along the merged wall.
