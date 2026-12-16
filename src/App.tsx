@@ -9,7 +9,7 @@ type StyleMode = 'basic' | 'furnished';
 type SurfaceMode = 'oak' | 'light' | 'stone';
 type LightingMode = 'day' | 'evening' | 'night';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
-type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number; doorHinge?:'left'|'right'; doorAngle?:number; doorSwing?:'in'|'out'; windowSide?:'north'|'south'|'east'|'west'|'none'; windowOffset?:number; windowWidth?:number };
+type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; polygon?:{x:number;z:number}[]; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number; doorHinge?:'left'|'right'; doorAngle?:number; doorSwing?:'in'|'out'; windowSide?:'north'|'south'|'east'|'west'|'none'; windowOffset?:number; windowWidth?:number };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
 type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'fridge'|'curtain'|'ceiling-light'|'plant'|'tv-screen'|'box';
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
@@ -117,7 +117,11 @@ function buildAutomaticRooms(analysis:PlanAnalysis,roomWidth:number,roomDepth:nu
       id:crypto.randomUUID(),name:'自動辨識區域 '+(index+1),
       x:Math.max(-roomWidth/2+width/2,Math.min(roomWidth/2-width/2,(centerX-.5)*roomWidth)),
       z:Math.max(-roomDepth/2+depth/2,Math.min(roomDepth/2-depth/2,(centerZ-.5)*roomDepth)),
-      width,depth
+      width,depth,
+      polygon:candidate.polygon?.map(([px,pz])=>({
+        x:((px-bounds.left)/spanX-.5)*roomWidth,
+        z:((pz-bounds.top)/spanZ-.5)*roomDepth,
+      })),
     };
   });
 }
@@ -229,8 +233,19 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       const zoneWidth=Math.min(room.width,roomWidth),zoneDepth=Math.min(room.depth,roomDepth);
       const zoneX=THREE.MathUtils.clamp(room.x,-roomWidth/2+zoneWidth/2,roomWidth/2-zoneWidth/2);
       const zoneZ=THREE.MathUtils.clamp(room.z,-roomDepth/2+zoneDepth/2,roomDepth/2-zoneDepth/2);
-      const zone=new THREE.Mesh(new THREE.PlaneGeometry(zoneWidth,zoneDepth),new THREE.MeshStandardMaterial({color:'#8eb8c9',transparent:true,opacity:.22,roughness:1,side:THREE.DoubleSide}));
-      zone.rotation.x=-Math.PI/2;zone.position.set(zoneX,0.012,zoneZ);scene.add(zone);
+      const zoneMaterial=new THREE.MeshStandardMaterial({color:'#8eb8c9',transparent:true,opacity:.22,roughness:1,side:THREE.DoubleSide});
+      let zone:THREE.Mesh;
+      if(room.polygon&&room.polygon.length>=3){
+        const shape=new THREE.Shape();
+        room.polygon.forEach((point,index)=>index===0?shape.moveTo(point.x,-point.z):shape.lineTo(point.x,-point.z));
+        shape.closePath();
+        zone=new THREE.Mesh(new THREE.ShapeGeometry(shape),zoneMaterial);
+        zone.rotation.x=-Math.PI/2;zone.position.y=.012;
+      }else{
+        zone=new THREE.Mesh(new THREE.PlaneGeometry(zoneWidth,zoneDepth),zoneMaterial);
+        zone.rotation.x=-Math.PI/2;zone.position.set(zoneX,0.012,zoneZ);
+      }
+      scene.add(zone);
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
       const ctx=canvas.getContext('2d');
       if(ctx){ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(8,8,496,112);ctx.strokeStyle='#5b8190';ctx.lineWidth=5;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#243b46';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(room.name.slice(0,14),256,64);}
@@ -427,7 +442,9 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       const windowWidth=Math.min(room.windowWidth??1.5,(end-start)*.72);
       partitionRequests.push({axis,fixed,start,end,doorConfigs:hasDoor?[{center:start+(end-start)*offset,hinge:room.doorHinge==='right'?'right':'left',angle:Number.isFinite(room.doorAngle)?THREE.MathUtils.clamp(room.doorAngle!,0,110):70,swing:room.doorSwing==='out'?'out':'in',side}]:[],windowConfigs:hasWindow&&windowWidth>=.45?[{center:start+(end-start)*THREE.MathUtils.clamp(room.windowOffset??.5,.1,.9),width:windowWidth}]:[]});
     };
-    for(const room of rooms){
+    // When AI wall vectors are available, they are the source of truth.
+    // Do not invent rectangular partitions from room bounding boxes.
+    if(!wallSegments.length) for(const room of rooms){
       const w=Math.min(room.width,roomWidth),d=Math.min(room.depth,roomDepth);
       const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+w/2,roomWidth/2-w/2);
       const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+d/2,roomDepth/2-d/2);
