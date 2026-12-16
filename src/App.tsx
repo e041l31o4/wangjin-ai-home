@@ -385,7 +385,11 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
           addSphere(.16,w*.19,h*.18,-d*.04,'#3f754c');
           addSphere(.13,w*.04,h*.43,d*.03,'#78a86c');
         }
-        if(kind==='ceiling-light')mesh.position.y=wallH-.16;
+        if(kind==='ceiling-light'){
+          mesh.position.y=wallH-.16;
+          const glow=new THREE.PointLight('#fff0c9',1.05,5.5,1.7);
+          glow.position.set(item.x,wallH-.28,item.z);glow.castShadow=false;scene.add(glow);
+        }
         furnitureMeshes.push(mesh);
       }
     }
