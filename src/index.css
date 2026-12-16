@@ -86,3 +86,5 @@
 .plan-lines{pointer-events:auto;touch-action:none;overflow:visible}.plan-lines line{pointer-events:stroke;cursor:grab;stroke-dasharray:none;stroke-width:5}.plan-lines line:active{cursor:grabbing}
 
 .opening-handle{pointer-events:all;cursor:grab;touch-action:none}.opening-handle:active{cursor:grabbing}.opening-handle text{pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+
+.opening-resize-handle{cursor:ew-resize;pointer-events:all;touch-action:none}.opening-resize-handle:hover{stroke-width:6}
