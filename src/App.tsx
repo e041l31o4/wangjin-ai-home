@@ -1058,6 +1058,14 @@ export default function App() {
       const vanity=furnitureItems.find(item=>item.name===prefix+'洗手台');
       const shower=furnitureItems.find(item=>item.name===prefix+'淋浴區');
       if(toilet&&vanity&&furnitureDistance(toilet,vanity)<.12)warnings.push(`${room.name}：馬桶與洗手台配置過近，請確認使用及清潔空間`);
+      const checkFixtureFront=(item:FurnitureItem,label:string,clearance:number)=>{
+        const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle);
+        const access:FurnitureItem={...item,id:`${label}-access-check`,x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*1.12,depth:clearance};
+        const blocking=furnitureItems.find(other=>other.id!==item.id&&other.id!==toilet?.id&&other.id!==vanity?.id&&other.id!==shower?.id&&furnitureOverlap(access,other));
+        if(blocking)warnings.push(`${room.name}：${label}前方使用空間受「${blocking.name}」阻擋，建議保留約 ${clearance.toFixed(2)}m`);
+      };
+      if(toilet)checkFixtureFront(toilet,'馬桶',.6);
+      if(vanity)checkFixtureFront(vanity,'洗手台',.65);
       if(shower){
         const clearance=.65,angle=shower.rotation*Math.PI/180;
         const entry:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+Math.cos(angle)*(shower.width/2+clearance/2),z:shower.z-Math.sin(angle)*(shower.width/2+clearance/2),width:clearance,depth:shower.depth*.72};
@@ -1241,6 +1249,13 @@ export default function App() {
       const access:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+Math.cos(angle)*(shower.width/2+clearance/2),z:shower.z-Math.sin(angle)*(shower.width/2+clearance/2),width:clearance,depth:shower.depth*.72};
       return !others.some(other=>other.id!==shower.id&&furnitureOverlap(access,other));
     };
+    const bathroomFixtureAccessClear=(item:FurnitureItem,others:FurnitureItem[])=>{
+      const isToilet=item.name.endsWith('｜馬桶'),isVanity=item.name.endsWith('｜洗手台');
+      if(!isToilet&&!isVanity)return true;
+      const clearance=isToilet?.6:.65,angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle);
+      const access:FurnitureItem={...item,id:'bathroom-fixture-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*1.12,depth:clearance};
+      return !others.some(other=>furnitureOverlap(access,other));
+    };
     const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other))&&wardrobeAccessClear(item,placed);
     const placementIssues:string[]=[];
     for(const room of rooms){
@@ -1304,6 +1319,7 @@ export default function App() {
           if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
           if(template.kind==='kitchen-counter'&&!kitchenCounterAccessClear(candidate,placed)){failedApplianceAccess=true;continue;}
           if(template.name==='淋浴區'&&!showerEntryClear(candidate,placed)){failedAccess=true;continue;}
+          if((template.name==='馬桶'||template.name==='洗手台')&&!bathroomFixtureAccessClear(candidate,placed)){failedAccess=true;continue;}
           if(template.kind==='fridge'){
             const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84,rotation:candidate.rotation};
             if(placed.some(other=>other.kind!=='kitchen-counter'&&furnitureOverlap(access,other))){failedApplianceAccess=true;continue;}
@@ -1319,7 +1335,7 @@ export default function App() {
           accepted=candidate;break;
         }
         if(!accepted){
-          const reason=failedApplianceAccess?'冰箱前方不足 0.84m，無法保留開門及取物空間':failedAccess?'衣櫃前方不足 0.65m，無法保留開櫃空間':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
+          const reason=failedApplianceAccess?'冰箱或廚具前方操作空間不足':failedAccess?'設備前方使用／進出空間不足，請調整位置或縮小設備':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
           placementIssues.push(room.name+'｜'+template.name+'：'+reason);
           continue;
         }
