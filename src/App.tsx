@@ -1359,7 +1359,7 @@ export default function App() {
             ?(candidate.rotation===preferredRotation?0:.22)
             :(candidate.rotation===preferredRotation?0:.08);
           const roomAspect=Math.max(room.width,room.depth)/Math.max(.5,Math.min(room.width,room.depth));
-          const narrowRoomPenalty=roomAspect>2.1&&candidate.rotation!==preferredRotation?.12:0;
+          const narrowRoomPenalty=roomAspect>2.1&&candidate.rotation!==preferredRotation ? .12 : 0;
           const score=centerDistance*.12-doorDistance*.28+orientationMismatch+narrowRoomPenalty+candidateIndex*.001;
           if(score<acceptedScore){accepted=candidate;acceptedScore=score;}
         }
