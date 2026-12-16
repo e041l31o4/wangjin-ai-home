@@ -1106,6 +1106,14 @@ export default function App() {
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.startsWith(prefix));
         if(sofa&&furnitureClearanceOverlap(item,sofa,.35))warnings.push(`${item.name}：與沙發間距不足 0.35m，可能影響坐下及起身動線`);
         if(tv&&furnitureClearanceOverlap(item,tv,.4))warnings.push(`${item.name}：與電視櫃間距不足 0.4m，建議保留取物及清潔空間`);
+        if(sofa&&tv){
+          const angle=item.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+          for(const sign of [-1,1]){
+            const sidePath:FurnitureItem={...item,id:'coffee-side-path',x:item.x+sign*(item.width/2+.3)*cos,z:item.z-sign*(item.width/2+.3)*sin,width:.55,depth:item.depth*.9,rotation:item.rotation};
+            const blocker=furnitureItems.find(other=>other.id!==item.id&&other.id!==sofa.id&&other.id!==tv.id&&furnitureOverlap(sidePath,other));
+            if(blocker)warnings.push(`${item.name}：${sign<0?'左':'右'}側繞行空間受「${blocker.name}」阻擋，建議保留約 0.55m`);
+          }
+        }
       }
       if(item.kind==='kitchen-counter'){
         const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.9;
@@ -1147,6 +1155,8 @@ export default function App() {
           if(distance<1.2)warnings.push(`${item.name} 與電視櫃：估算觀看距離約 ${Math.max(0,distance).toFixed(2)}m，可能太近`);
           else if(distance>3.5)warnings.push(`${item.name} 與電視櫃：估算觀看距離約 ${distance.toFixed(2)}m，可能太遠`);
           if(lateral>lateralLimit)warnings.push(`${item.name} 與電視櫃：兩者中心偏移較大，建議調整觀看方向`);
+          const facing=(dx*nx+dz*nz)/(Math.hypot(dx,dz)||1);
+          if(facing<.25)warnings.push(`${item.name} 與電視櫃：電視櫃位於沙發側後方或側面，建議調整沙發朝向`);
         }
       }
       if(item.kind==='chair'&&item.name.includes('餐椅')){
