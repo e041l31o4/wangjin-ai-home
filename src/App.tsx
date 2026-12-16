@@ -159,6 +159,33 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, focusRoom, roomWidt
       furniture(2.1,.55,1.7,2.7,.36,-2.6,'#d8c9b4'); // bed
       furniture(1.2,.85,.55,2.9,.43,2.5,'#8b6d52'); // kitchen island
       furniture(1.3,.75,.7,-3.4,.38,2.5,'#b8a18a');
+      // Add room-aware furniture blocks sized to each manually defined zone.
+      for(const room of rooms){
+        const rw=Math.min(room.width,roomWidth),rd=Math.min(room.depth,roomDepth);
+        const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+rw/2,roomWidth/2-rw/2);
+        const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+rd/2,roomDepth/2-rd/2);
+        const name=room.name.toLowerCase();
+        const fw=Math.max(.35,Math.min(rw*.58, name.includes('床')||name.includes('臥')?1.8:1.5));
+        const fd=Math.max(.35,Math.min(rd*.48, name.includes('床')||name.includes('臥')?2:1));
+        if(name.includes('主臥')||name.includes('次臥')||name.includes('臥')||name.includes('房')){
+          furniture(fw,.32,fd,cx,.22,cz,'#d7c2aa');
+          furniture(Math.min(.48,rw*.2),.42,Math.min(.48,rd*.2),cx-fw*.38,.21,cz-fd*.38,'#9c826a');
+        }else if(name.includes('客廳')||name.includes('起居')){
+          furniture(fw,.42,Math.min(.8,rd*.3),cx,.25,cz,'#9b8068');
+          furniture(Math.min(1.1,rw*.45),.22,.55,cx,.11,cz+Math.min(.65,rd*.25),'#d0b99d');
+        }else if(name.includes('餐')){
+          furniture(Math.min(1.5,rw*.62),.12,Math.min(.85,rd*.42),cx,.78,cz,'#a98562');
+          for(const dx of [-.35,.35])for(const dz of [-.28,.28])furniture(.28,.48,.28,cx+dx,.24,cz+dz,'#8b7764');
+        }else if(name.includes('廚')){
+          furniture(Math.min(1.8,rw*.72),.9,.55,cx,.45,cz,'#b8a18a');
+        }else if(name.includes('衛浴')||name.includes('浴')){
+          furniture(Math.min(.8,rw*.4),.75,.48,cx,.38,cz,'#e8ecee');
+          furniture(.65,.08,.65,cx,.04,cz+Math.min(.45,rd*.2),'#b9d4dc');
+        }else if(name.includes('書')||name.includes('工作')){
+          furniture(Math.min(1.2,rw*.55),.75,.55,cx,.38,cz,'#a98562');
+          furniture(.42,.45,.42,cx,.23,cz+Math.min(.5,rd*.2),'#8b7764');
+        }
+      }
     }
 
     if (!ceiling) {
