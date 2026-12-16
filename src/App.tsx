@@ -5,7 +5,7 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp,
 
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
-type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number };
+type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 
 const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
 const IMAGE_STORE='assets';
@@ -63,23 +63,35 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, focusRoom, roomWidt
     const wallH = 3.1, thick = 0.16;
     // Room rectangles create conceptual interior partitions; outer-edge segments are omitted.
     const partitionKeys=new Set<string>();
-    const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number)=>{
+    const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number,hasDoor=false,offset=.5)=>{
       const rounded=(value:number)=>Math.round(value*100)/100;
       const key=[axis,rounded(fixed),rounded(start),rounded(end)].join(':');
       if(partitionKeys.has(key)||end-start<.35)return;
       partitionKeys.add(key);
-      if(axis==='h')addWall(end-start,wallH,.12,(start+end)/2,wallH/2,fixed);
-      else addWall(.12,wallH,end-start,fixed,wallH/2,(start+end)/2);
+      const addSegment=(a:number,b:number)=>{
+        if(b-a<.08)return;
+        if(axis==='h')addWall(b-a,wallH,.12,(a+b)/2,wallH/2,fixed);
+        else addWall(.12,wallH,b-a,fixed,wallH/2,(a+b)/2);
+      };
+      if(!hasDoor){addSegment(start,end);return;}
+      const opening=Math.min(.9,(end-start)*.55);
+      const center=start+(end-start)*THREE.MathUtils.clamp(offset,.15,.85);
+      const left=Math.max(start,center-opening/2),right=Math.min(end,center+opening/2);
+      addSegment(start,left);addSegment(right,end);
+      if(right>left){
+        if(axis==='h')addWall(right-left,.14,.13,(left+right)/2,wallH-.07,fixed);
+        else addWall(.13,.14,right-left,fixed,wallH-.07,(left+right)/2);
+      }
     };
     for(const room of rooms){
       const w=Math.min(room.width,roomWidth),d=Math.min(room.depth,roomDepth);
       const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+w/2,roomWidth/2-w/2);
       const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+d/2,roomDepth/2-d/2);
       const left=cx-w/2,right=cx+w/2,near=cz-d/2,far=cz+d/2;
-      if(near>-roomDepth/2+.18)addRoomPartition('h',near,left,right);
-      if(far<roomDepth/2-.18)addRoomPartition('h',far,left,right);
-      if(left>-roomWidth/2+.18)addRoomPartition('v',left,near,far);
-      if(right<roomWidth/2-.18)addRoomPartition('v',right,near,far);
+      if(near>-roomDepth/2+.18)addRoomPartition('h',near,left,right,room.doorSide==='north',room.doorOffset??.5);
+      if(far<roomDepth/2-.18)addRoomPartition('h',far,left,right,room.doorSide==='south',room.doorOffset??.5);
+      if(left>-roomWidth/2+.18)addRoomPartition('v',left,near,far,room.doorSide==='west',room.doorOffset??.5);
+      if(right<roomWidth/2-.18)addRoomPartition('v',right,near,far,room.doorSide==='east',room.doorOffset??.5);
     }
     const addHorizontalOpeningWall = (z:number, side:string) => {
       const isDoor = side === doorSide;
@@ -419,6 +431,8 @@ export default function App() {
           {rooms.map((room,index)=><div className="room-card" key={room.id}>
             <div className="room-card-head"><b>房間 {index+1}</b><div><button type="button" onClick={()=>setSelectedRoomId(room.id)}>定位／進入</button><button type="button" onClick={()=>{setRooms(current=>current.filter(r=>r.id!==room.id));if(selectedRoomId===room.id)setSelectedRoomId('');}}>刪除</button></div></div>
             <label>房間名稱<input value={room.name} maxLength={20} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,name:e.target.value}:r))}/></label>
+            <label>房門所在邊<select value={room.doorSide??'north'} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorSide:e.target.value as RoomZone['doorSide']}:r))}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
+            <label>房門沿牆位置<input type="range" min=".15" max=".85" step=".01" value={room.doorOffset??.5} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorOffset:Number(e.target.value)}:r))}/><small>{Math.round((room.doorOffset??.5)*100)}%</small></label>
             <div className="room-grid">
               <label>中心 X（m）<input type="number" step=".1" min={-roomWidth/2} max={roomWidth/2} value={room.x} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,x:Math.min(roomWidth/2,Math.max(-roomWidth/2,Number(e.target.value)||0))}:r))}/></label>
               <label>中心 Z（m）<input type="number" step=".1" min={-roomDepth/2} max={roomDepth/2} value={room.z} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,z:Math.min(roomDepth/2,Math.max(-roomDepth/2,Number(e.target.value)||0))}:r))}/></label>
@@ -426,7 +440,7 @@ export default function App() {
               <label>深度（m）<input type="number" min=".5" max={roomDepth} step=".1" value={room.depth} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,depth:Math.min(roomDepth,Math.max(.5,Number(e.target.value)||.5))}:r))}/></label>
             </div>
           </div>)}
-          <small>點「定位／進入」可聚焦該房間，室內漫遊也會從該區域開始。隔間牆為概念實牆，目前尚未自動開門。</small>
+          <small>點「定位／進入」可聚焦該房間，室內漫遊也會從該區域開始。每個房間可指定一側生成概念房門，門寬約 0.9 公尺；仍屬示意配置。</small>
         </div>
         <div className="section-title">06 / 視覺風格</div>
         <div className="style-options">
