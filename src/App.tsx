@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { analyzePlanImage, type PlanAnalysis, type PlanLine } from './lib/plan-analyzer';
+import { analyzePlanImage, type PlanAnalysis, type PlanLine, type PlanOpeningCandidate } from './lib/plan-analyzer';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
@@ -468,6 +468,25 @@ export default function App() {
               <span>候選 {index+1} · {Math.round(candidate.width*100)}% × {Math.round(candidate.height*100)}%</span>
               <button type="button" disabled={rooms.length>=12} onClick={()=>{const width=Math.max(.8,Math.min(roomWidth*.85,candidate.width*roomWidth));const depth=Math.max(.8,Math.min(roomDepth*.85,candidate.height*roomDepth));const room={id:crypto.randomUUID(),name:'辨識房間 '+(rooms.length+1),x:(candidate.x-.5)*roomWidth,z:(candidate.y-.5)*roomDepth,width,depth};setRooms(current=>[...current,room].slice(0,12));setSelectedRoomId(room.id);setNotice('已加入房間輪廓建議，請檢查位置、尺寸與房門設定。');}}>加入房間</button>
             </div>)}
+          </div>
+          <div className="room-candidate-panel opening-candidate-panel">
+            <b>疑似門窗開口（需人工確認）</b>
+            <small>比對同一直線上的牆線中斷位置。家具、圖面留白或掃描缺損也可能形成間隙；僅提供候選，不會自動修改模型。</small>
+            {analysis.openingCandidates.length===0?<small>目前沒有足夠特徵的開口候選，可在下方手動設定門窗。</small>:analysis.openingCandidates.map((candidate,index)=>{
+              const side=candidate.side;
+              const span= candidate.axis==='horizontal'?roomWidth:roomDepth;
+              const openingSize=Math.max(.1,candidate.gap*span);
+              const offset=(candidate.start+candidate.end)/2;
+              const canApply=Boolean(side);
+              const widthLabel=openingSize.toFixed(2)+' m（估算）';
+              return <div className="room-candidate opening-candidate" key={index}>
+                <span>候選 {index+1} · {side?({north:'北側',south:'南側',east:'東側',west:'西側'}[side]):'室內牆線'} · {widthLabel}</span>
+                {canApply?<div className="opening-candidate-actions">
+                  <button type="button" disabled={side===windowSide||openingSize<.45} onClick={()=>{setDoorSide(side!);setDoorOffset(Math.max(.1,Math.min(.9,offset)));setDoorWidth(Math.max(.6,Math.min(2,openingSize)));setNotice('已將候選位置套用為外牆入口門，請在 3D 畫面確認。');}}>套用入口門</button>
+                  <button type="button" disabled={side===doorSide||openingSize<.35} onClick={()=>{setWindowSide(side!);setWindowOffset(Math.max(.1,Math.min(.9,offset)));setWindowWidth(Math.max(.5,Math.min(3,openingSize)));setNotice('已將候選位置套用為外牆窗戶，請在 3D 畫面確認。');}}>套用窗戶</button>
+                </div>:<small>此候選不在外牆邊緣，請人工確認是否為室內門洞。</small>}
+              </div>;
+            })}
           </div>
         </div>}
         {analysis&&<div className="line-editor">
