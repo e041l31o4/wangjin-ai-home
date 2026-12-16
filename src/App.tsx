@@ -992,11 +992,17 @@ export default function App() {
     });
     rooms.forEach(room=>{
       const side=room.doorSide??'north',offset=room.doorOffset??.5;
-      const dx=side==='west'?room.x-room.width/2:side==='east'?room.x+room.width/2:room.x-room.width/2+room.width*offset;
-      const dz=side==='north'?room.z-room.depth/2:side==='south'?room.z+room.depth/2:room.z-room.depth/2+room.depth*offset;
-      furnitureItems.filter(item=>furnitureCorners(item).some(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)).forEach(item=>{
-        const distance=Math.hypot(item.x-dx,item.z-dz);
-        if(distance<.82)warnings.push(`${room.name}｜${item.name}：靠近房門，請確認出入口淨空`);
+      const horizontal=side==='north'||side==='south';
+      const center=(horizontal?room.x-room.width/2:room.z-room.depth/2)+offset*(horizontal?room.width:room.depth);
+      const edge=horizontal?(side==='north'?room.z-room.depth/2:room.z+room.depth/2):(side==='west'?room.x-room.width/2:room.x+room.width/2);
+      const openingHalf=.45,clearanceDepth=.75;
+      furnitureItems.forEach(item=>{
+        const points=furnitureCorners(item);
+        const along=horizontal?points.map(p=>p.x):points.map(p=>p.z);
+        const inward=horizontal?points.map(p=>side==='north'?p.z-edge:edge-p.z):points.map(p=>side==='west'?p.x-edge:edge-p.x);
+        const overlapsDoorWidth=Math.min(...along)<center+openingHalf&&Math.max(...along)>center-openingHalf;
+        const intrudesDoorway=Math.min(...inward)<clearanceDepth&&Math.max(...inward)>-.03;
+        if(overlapsDoorWidth&&intrudesDoorway)warnings.push(room.name+'｜'+item.name+'：占用房門前約 0.75m 通行區，請移開家具');
       });
     });
     rooms.forEach(room=>{
