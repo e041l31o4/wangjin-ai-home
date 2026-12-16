@@ -6,7 +6,9 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp,
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
 type SurfaceMode = 'oak' | 'light' | 'stone';
-type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
+type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
+type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
+const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
 type PlanBounds = {left:number;right:number;top:number;bottom:number};
 const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
@@ -208,23 +210,24 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
         const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+rw/2,roomWidth/2-rw/2);
         const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+rd/2,roomDepth/2-rd/2);
         const name=room.name.toLowerCase();
+        const roomType=room.type??inferRoomType(room.name);
         const fw=Math.max(.35,Math.min(rw*.58, name.includes('床')||name.includes('臥')?1.8:1.5));
         const fd=Math.max(.35,Math.min(rd*.48, name.includes('床')||name.includes('臥')?2:1));
-        if(name.includes('主臥')||name.includes('次臥')||name.includes('臥')||name.includes('房')){
+        if(roomType==='bedroom'){
           furniture(fw,.32,fd,cx,.22,cz,'#d7c2aa');
           furniture(Math.min(.48,rw*.2),.42,Math.min(.48,rd*.2),cx-fw*.38,.21,cz-fd*.38,'#9c826a');
-        }else if(name.includes('客廳')||name.includes('起居')){
+        }else if(roomType==='living'){
           furniture(fw,.42,Math.min(.8,rd*.3),cx,.25,cz,'#9b8068');
           furniture(Math.min(1.1,rw*.45),.22,.55,cx,.11,cz+Math.min(.65,rd*.25),'#d0b99d');
-        }else if(name.includes('餐')){
+        }else if(roomType==='dining'){
           furniture(Math.min(1.5,rw*.62),.12,Math.min(.85,rd*.42),cx,.78,cz,'#a98562');
           for(const dx of [-.35,.35])for(const dz of [-.28,.28])furniture(.28,.48,.28,cx+dx,.24,cz+dz,'#8b7764');
-        }else if(name.includes('廚')){
+        }else if(roomType==='kitchen'){
           furniture(Math.min(1.8,rw*.72),.9,.55,cx,.45,cz,'#b8a18a');
-        }else if(name.includes('衛浴')||name.includes('浴')){
+        }else if(roomType==='bathroom'){
           furniture(Math.min(.8,rw*.4),.75,.48,cx,.38,cz,'#e8ecee');
           furniture(.65,.08,.65,cx,.04,cz+Math.min(.45,rd*.2),'#b9d4dc');
-        }else if(name.includes('書')||name.includes('工作')){
+        }else if(roomType==='study'){
           furniture(Math.min(1.2,rw*.55),.75,.55,cx,.38,cz,'#a98562');
           furniture(.42,.45,.42,cx,.23,cz+Math.min(.5,rd*.2),'#8b7764');
         }
@@ -371,7 +374,7 @@ export default function App() {
           if(['oak','light','stone'].includes(data.surfaceMode))setSurfaceMode(data.surfaceMode);
           if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
           setCeiling(Boolean(data.ceiling));
-          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12));
+          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12).map((r:RoomZone)=>({...r,type:r.type&&['living','bedroom','dining','kitchen','bathroom','study','other'].includes(r.type)?r.type:inferRoomType(r.name)})));
           if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60));
           if(Array.isArray(data.lines))setRestoredLines(data.lines.filter((v:PlanLine)=>v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end));
           if(['north','south','east','west'].includes(data.doorSide))setDoorSide(data.doorSide);
@@ -474,7 +477,7 @@ export default function App() {
         setWindowSide(['north','south','east','west'].includes(data.openings?.window?.side)?data.openings.window.side:'north');
         setWindowOffset(Math.min(.9,Math.max(.1,Number(data.openings?.window?.offset)||.5)));
         setWindowWidth(Math.min(3,Math.max(.5,Number(data.openings?.window?.width)||1.5)));
-        setAnalysis(null);setApprovedLineIndexes([]);setRestoredLines(lines);const importedRooms=Array.isArray(data.rooms)?data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12):[];setRooms(importedRooms);const importedFurniture=Array.isArray(data.furnitureItems)?data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60):[];setFurnitureItems(importedFurniture);setSelectedRoomId('');
+        setAnalysis(null);setApprovedLineIndexes([]);setRestoredLines(lines);const importedRooms=Array.isArray(data.rooms)?data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12).map((r:RoomZone)=>({...r,type:r.type&&['living','bedroom','dining','kitchen','bathroom','study','other'].includes(r.type)?r.type:inferRoomType(r.name)})):[];setRooms(importedRooms);const importedFurniture=Array.isArray(data.furnitureItems)?data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60):[];setFurnitureItems(importedFurniture);setSelectedRoomId('');
         setNotice('專案設定已匯入；原始家配圖未包含在 JSON 中，請重新上傳圖片以顯示圖面。');
       }catch{setNotice('無法匯入：請選擇由 WANGJIN AI HOME 匯出的有效專案 JSON。');}
     };
@@ -601,11 +604,12 @@ export default function App() {
         </div>
         <div className="section-title">05 / 房間分區</div>
         <div className="room-editor">
-          <p>新增房間區域，設定名稱與中心位置、長寬。分區會以半透明色塊標示，並依房間邊界生成概念隔間牆；尺寸為手動概念配置。</p>
-          <button type="button" className="room-add" disabled={rooms.length>=12} onClick={()=>setRooms(current=>{const room={id:crypto.randomUUID(),name:'新房間',x:0,z:0,width:Math.min(3,roomWidth),depth:Math.min(3,roomDepth)};setSelectedRoomId(room.id);return [...current,room];})}>＋ 新增房間區域</button>
+          <p>新增房間區域，設定名稱、類型、中心位置與長寬。房間類型會決定情境家具的自動配置；分區與隔間牆仍屬概念示意。</p>
+          <button type="button" className="room-add" disabled={rooms.length>=12} onClick={()=>setRooms(current=>{const room={id:crypto.randomUUID(),name:'新房間',type:'other' as RoomType,x:0,z:0,width:Math.min(3,roomWidth),depth:Math.min(3,roomDepth)};setSelectedRoomId(room.id);return [...current,room];})}>＋ 新增房間區域</button>
           {rooms.map((room,index)=><div className="room-card" key={room.id}>
             <div className="room-card-head"><b>房間 {index+1}</b><div><button type="button" onClick={()=>setSelectedRoomId(room.id)}>定位／進入</button><button type="button" onClick={()=>{setRooms(current=>current.filter(r=>r.id!==room.id));if(selectedRoomId===room.id)setSelectedRoomId('');}}>刪除</button></div></div>
             <label>房間名稱<input value={room.name} maxLength={20} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,name:e.target.value}:r))}/></label>
+            <label>房間類型<select value={room.type??inferRoomType(room.name)} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,type:e.target.value as RoomType}:r))}><option value="living">客廳／起居</option><option value="bedroom">臥室</option><option value="dining">餐廳</option><option value="kitchen">廚房</option><option value="bathroom">衛浴</option><option value="study">書房／工作區</option><option value="other">其他空間</option></select></label>
             <label>房門所在邊<select value={room.doorSide??'north'} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorSide:e.target.value as RoomZone['doorSide']}:r))}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
             <label>房門沿牆位置<input type="range" min=".15" max=".85" step=".01" value={room.doorOffset??.5} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorOffset:Number(e.target.value)}:r))}/><small>{Math.round((room.doorOffset??.5)*100)}%</small></label>
             <div className="room-grid">
