@@ -649,6 +649,23 @@ export default function App() {
     setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,Math.round((item.x+dx)*10)/10)),z:Math.max(-roomDepth/2+item.depth/2,Math.min(roomDepth/2-item.depth/2,Math.round((item.z+dz)*10)/10))}:item));
   };
   const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?{...item,x,z}:item));
+  const addCurtainAtWindow=()=>{
+    const horizontal=windowSide==='north'||windowSide==='south';
+    const span=horizontal?roomWidth:roomDepth;
+    const width=Math.min(windowWidth+.36,Math.max(.6,span-.3));
+    const center=-span/2+windowOffset*span;
+    const item:FurnitureItem={
+      id:crypto.randomUUID(),name:'窗戶專用窗簾',kind:'curtain',
+      x:horizontal?center:(windowSide==='west'?-roomWidth/2+.13:roomWidth/2-.13),
+      z:horizontal?(windowSide==='north'?-roomDepth/2+.13:roomDepth/2-.13):center,
+      width:horizontal?width:.16,depth:horizontal?.16:width,height:2.35,
+      rotation:horizontal?0:90,color:'#d8d1c5'
+    };
+    setFurnitureItems(items=>[...items,item]);
+    setSelectedFurnitureIds([item.id]);
+    setStyleMode('furnished');
+    setNotice('已依目前窗戶牆面、位置與寬度加入窗簾；可再拖曳微調。');
+  };
   const [selectedRoomId,setSelectedRoomId]=useState('');
   const focusRoom=rooms.find(room=>room.id===selectedRoomId)??null;
   const fileRef=useRef<HTMLInputElement>(null);
@@ -886,6 +903,7 @@ export default function App() {
             <small>選擇家具後會加入 3D 空間，可再調整尺寸、顏色與位置。</small>
           </div>
           <div className="furniture-add-row">
+            <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={addCurtainAtWindow}>依目前窗戶位置新增窗簾</button>
             <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={()=>setFurnitureItems(items=>[...items,{id:crypto.randomUUID(),name:'新家具',kind:'box',x:0,z:0,width:1.2,depth:.7,height:.75,rotation:0,color:'#b8a18a'}])}>＋ 新增自訂家具</button>
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
           </div>
