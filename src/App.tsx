@@ -69,6 +69,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const floorColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
     const wallColors:Record<SurfaceMode,string>={oak:'#f0e9df',light:'#f8fafc',stone:'#dedbd4'};
     const doorMat=new THREE.MeshStandardMaterial({color:'#9a7658',roughness:.62});
+    const collisionDoorMat=new THREE.MeshStandardMaterial({color:'#d58b45',roughness:.62});
     const metalMat=new THREE.MeshStandardMaterial({color:'#b9a477',metalness:.72,roughness:.28});
     const makeSurfaceTexture=(kind:SurfaceMode)=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
@@ -220,7 +221,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
             while(safeAngle>0&&swingPathBlocked(safeAngle))safeAngle=Math.max(0,safeAngle-5);
             leafGroup.rotation.y=baseAngle+swingSign*safeAngle*Math.PI/180;
             if(safeAngle<opening.angle)leafGroup.userData.collisionAdjusted=true;
-            const leafPanel=new THREE.Mesh(new THREE.BoxGeometry(leafWidth,leafHeight,.045),doorMat);
+            const leafPanel=new THREE.Mesh(new THREE.BoxGeometry(leafWidth,leafHeight,.045),safeAngle<opening.angle?collisionDoorMat:doorMat);
             leafPanel.position.set((hingeAtRight?-1:1)*leafWidth/2,leafHeight/2,0);
             leafPanel.castShadow=true;leafPanel.receiveShadow=true;leafGroup.add(leafPanel);
             const insetMat=new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.68});
