@@ -103,6 +103,3 @@
 
 .layout-report{margin:12px 0;padding:12px;border:1px solid #d9c7ad;border-radius:10px;background:#fbf7f0;color:#514537;font-size:13px}.layout-report ul{margin:8px 0;padding-left:20px}.layout-report li{margin:4px 0}.layout-report small{display:block;color:#807565;line-height:1.5}
 
-
-/* WebXR entry surface */
-.scene-shell{position:relative;width:100%;height:100%;min-height:430px}.scene-shell .scene-host{position:absolute;inset:0}.xr-entry{position:absolute;right:17px;top:17px;z-index:4;display:grid;gap:5px;justify-items:end;max-width:min(290px,70%);pointer-events:none}.xr-entry button{pointer-events:auto;border:1px solid #d4e1e9;border-radius:8px;background:#ffffffed;color:#24536b;padding:8px 13px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px #26374d18}.xr-entry button:disabled{opacity:.55;cursor:not-allowed}.xr-entry span{max-width:100%;padding:5px 8px;border-radius:6px;background:#ffffffdc;color:#5b6e7e;font-size:9px;line-height:1.4;text-align:right;backdrop-filter:blur(6px)}
