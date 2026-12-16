@@ -6,6 +6,13 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp,
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
 
+const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
+const IMAGE_STORE='assets';
+function openImageDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const request=indexedDB.open(IMAGE_DB_NAME,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(IMAGE_STORE))request.result.createObjectStore(IMAGE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+async function savePlanImage(file:File):Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).put({blob:file,name:file.name},'current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
+async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
+async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
+
 function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
@@ -217,12 +224,31 @@ export default function App() {
           if(Number.isFinite(data.windowOffset))setWindowOffset(data.windowOffset);
           if(Number.isFinite(data.windowWidth))setWindowWidth(data.windowWidth);
           setLastSaved(typeof data.savedAt==='string'?data.savedAt:'上次工作階段');
-          setNotice('已從此瀏覽器恢復上次編輯設定；原始家配圖需重新上傳。');
+          setNotice('已恢復上次工作階段，正在檢查本機保存的家配圖…');
         }
       }
     }catch{localStorage.removeItem('wangjin-ai-home-session-v1');}
     setSessionReady(true);
   },[]);
+  useEffect(()=>{
+    if(!sessionReady)return;
+    let cancelled=false;
+    loadPlanImage().then(saved=>{
+      if(cancelled||!saved)return;
+      const url=URL.createObjectURL(saved.blob);
+      setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;});
+      setFileName(saved.name||'已恢復的家配圖');
+      const image=new Image();
+      image.onload=()=>{
+        if(cancelled)return;
+        try{const result=analyzePlanImage(image);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setNotice('家配圖與上次工作階段已從此瀏覽器恢復。');}
+        catch{setNotice('家配圖已恢復，但重新分析失敗；可重新上傳清晰圖檔。');}
+      };
+      image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
+      image.src=url;
+    }).catch(()=>{if(!cancelled)setNotice('工作階段已恢復；找不到可讀取的本機家配圖，請重新上傳。');});
+    return()=>{cancelled=true;};
+  },[sessionReady]);
   useEffect(()=>{
     if(!sessionReady)return;
     const savedAt=new Date().toLocaleString('zh-TW',{hour12:false});
@@ -235,14 +261,16 @@ export default function App() {
     setStyleMode('basic');setView('dollhouse');setCeiling(false);
     setDoorSide('south');setDoorOffset(.5);setDoorWidth(.9);
     setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);
-    setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);
-    setNotice('工作階段已重設；新的預設工作階段將重新儲存在此瀏覽器。');
+    setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);setImageUrl('');setFileName('');
+    void deletePlanImage().catch(()=>setNotice('設定已重設，但本機圖片清除失敗。'));
+    setNotice('工作階段與本機家配圖已重設；新的預設工作階段將重新儲存。');
   };
 
   const upload=(file?:File)=>{
     if(!file)return;
     if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
     if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
+    void savePlanImage(file).catch(()=>setNotice('圖片已載入，但瀏覽器無法保存原圖；請保留原始檔備份。'));
     const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setRestoredLines([]); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
     const image = new Image();
     image.onload = () => {
