@@ -1072,6 +1072,7 @@ export default function App() {
       return Math.min(...along)<=center+half&&Math.max(...along)>=center-half&&Math.min(...across)<.68;
     };
     const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other));
+    const placementIssues:string[]=[];
     for(const room of rooms){
       for(const template of templates(room)){
         let accepted:FurnitureItem|null=null;
@@ -1091,7 +1092,7 @@ export default function App() {
           const bed=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜雙人床');
           if(bed){
             const rotated=bed.rotation===90;
-            const gap=rotated?bed.width/2+template.depth/2+.72:bed.depth/2+template.depth/2+.72;
+            const gap=bed.depth/2+template.depth/2+.72;
             if(rotated){
               candidates.push({x:bed.x+gap,z:bed.z,rotation:90},{x:bed.x-gap,z:bed.z,rotation:90});
             }else{
@@ -1123,12 +1124,20 @@ export default function App() {
             candidates.push({x:room.x+room.width/2-halfAcross-wallInset,z:room.z+along,rotation});
           }
         }
+        let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false;
         for(const spot of candidates){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
-          if(!canPlace(candidate,room))continue;
+          if(!inside(candidate,room)){failedBounds=true;continue;}
+          if(nearDoor(candidate,room)){failedDoor=true;continue;}
+          if(nearWindow(candidate,room)){failedWindow=true;continue;}
+          if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
           accepted=candidate;break;
         }
-        if(!accepted)continue;
+        if(!accepted){
+          const reason=failedOverlap?'與其他家具位置衝突':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
+          placementIssues.push(room.name+'｜'+template.name+'：'+reason);
+          continue;
+        }
         placed.push(accepted);
         if(template.kind==='desk'){
           const rotated=accepted.rotation===90;
@@ -1162,7 +1171,7 @@ export default function App() {
         }
       }
     }
-    const added=placed.length-manual.length;setFurnitureItems(placed);setStyleMode('furnished');setLayoutWarnings(['智慧配置完成：新增 '+added+' 件家具。原有手動家具已保留。',...(added<rooms.length?['部分空間因尺寸、門口淨空或家具碰撞限制，未能放入所有預設家具。']:[])]);
+    const added=placed.length-manual.length;setFurnitureItems(placed);setStyleMode('furnished');setLayoutWarnings(['智慧配置完成：新增 '+added+' 件家具。原有手動家具已保留。',...placementIssues.slice(0,20),...(placementIssues.length>20?['另有 '+(placementIssues.length-20)+' 項配置問題未顯示。']:[])]);
   };
 
   const duplicateSelectedFurniture=()=>{
