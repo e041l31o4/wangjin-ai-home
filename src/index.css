@@ -33,3 +33,9 @@
 .line-actions{display:flex;gap:6px;margin:8px 0}
 .line-actions button{border:1px solid #dce4eb;background:#fff;color:#536477;border-radius:6px;padding:5px 9px;font-size:10px;cursor:pointer}
 .line-actions button:hover{background:#edf3f7}
+
+
+.dimension-panel{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:11px;border:1px solid #dce4eb;border-radius:11px;background:#f8fafc}
+.dimension-panel label{display:grid;gap:5px;font-size:11px;color:#667589}
+.dimension-panel input{width:100%;min-width:0;padding:8px 9px;border:1px solid #d7e0e8;border-radius:7px;background:#fff;color:#26394c;font:inherit;font-size:13px}
+.dimension-panel small{grid-column:1/-1;font-size:10px;line-height:1.5;color:#8995a5}
