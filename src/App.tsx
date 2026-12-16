@@ -1086,7 +1086,7 @@ export default function App() {
         const sideClearance=.55,footClearance=.6;
         for(const sign of [-1,1]){
           const access:FurnitureItem={...item,id:'bed-side-access-check',x:item.x+sideX*sign*(item.width/2+sideClearance/2),z:item.z+sideZ*sign*(item.width/2+sideClearance/2),width:sideClearance,depth:item.depth*.82,rotation:item.rotation};
-          const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
+          const blocking=furnitureItems.find(other=>other.id!==item.id&&!other.name.endsWith('｜床頭櫃')&&furnitureOverlap(access,other));
           if(blocking)warnings.push(`${item.name}：${sign<0?'左':'右'}側下床動線受「${blocking.name}」阻擋，建議保留約 0.55m`);
         }
         const foot:FurnitureItem={...item,id:'bed-foot-access-check',x:item.x+Math.sin(angle)*(item.depth/2+footClearance/2),z:item.z+Math.cos(angle)*(item.depth/2+footClearance/2),width:item.width*.86,depth:footClearance,rotation:item.rotation};
@@ -1392,21 +1392,22 @@ export default function App() {
           for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
         }
         if(template.kind==='bed'){
-          const rotated=accepted.rotation===90;
-          const sideItems:FurnitureItem[]=[];
-          for(const sign of [-1,1]){
-            const side:FurnitureItem={
-              id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box',
-              x:accepted.x+(rotated?accepted.depth*.3:sign*(accepted.width/2+.34)),
-              z:accepted.z+(rotated?sign*(accepted.width/2+.34):accepted.depth*.3),
-              width:.42,depth:.42,height:.48,rotation:0,color:'#b99e80'
+          // Treat the bed and its two bedside tables as one coordinated group.
+          // Local X is the bed's left/right axis; local -Z is the headboard side.
+          const angle=accepted.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+          const sideItems:FurnitureItem[]=[-1,1].map(sign=>{
+            const localX=sign*(accepted.width/2+.28),localZ=-accepted.depth*.28;
+            return{
+              id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box' as FurnitureKind,
+              x:accepted.x+localX*cos+localZ*sin,
+              z:accepted.z-localX*sin+localZ*cos,
+              width:.42,depth:.42,height:.48,rotation:accepted.rotation,color:'#b99e80'
             };
-            if(canPlace(side,room)){placed.push(side);sideItems.push(side);}
-          }
-          if(sideItems.length===2){
-            const gap=Math.abs(sideItems[0].x-sideItems[1].x)+Math.abs(sideItems[0].z-sideItems[1].z);
-            if(gap<accepted.width+.65)placed.splice(placed.length-2,2);
-          }
+          });
+          const groupFits=sideItems.every(side=>inside(side,room)&&!nearDoor(side,room)&&!nearWindow(side,room)&&!placed.some(other=>furnitureOverlap(side,other)))
+            &&!furnitureOverlap(sideItems[0],sideItems[1]);
+          if(groupFits)placed.push(...sideItems);
+          else placementIssues.push(room.name+'｜床頭櫃：床位可放置，但兩側床頭櫃無法成對安排，已保留床位並略過床頭櫃。');
         }
         if(template.kind==='sofa'){
           const plant:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜室內植栽',kind:'plant',x:room.x+room.width*.38,z:room.z+room.depth*.38,width:.5,depth:.5,height:1.25,rotation:0,color:'#638b62'};
