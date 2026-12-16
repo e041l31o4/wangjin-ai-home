@@ -1059,10 +1059,10 @@ export default function App() {
       const shower=furnitureItems.find(item=>item.name===prefix+'淋浴區');
       if(toilet&&vanity&&furnitureDistance(toilet,vanity)<.12)warnings.push(`${room.name}：馬桶與洗手台配置過近，請確認使用及清潔空間`);
       if(shower){
-        const angle=shower.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),entryDepth=.65;
-        const entry:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+nx*(shower.depth/2+entryDepth/2),z:shower.z+nz*(shower.depth/2+entryDepth/2),width:shower.width*.72,depth:entryDepth};
-        const blocking=furnitureItems.find(other=>other.id!==shower.id&&other.id!==toilet?.id&&other.id!==vanity?.id&&furnitureOverlap(entry,other));
-        if(blocking)warnings.push(`${room.name}：淋浴入口前方被「${blocking.name}」阻擋，建議保留約 0.65m 進出空間`);
+        const clearance=.65,angle=shower.rotation*Math.PI/180;
+        const entry:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+Math.cos(angle)*(shower.width/2+clearance/2),z:shower.z-Math.sin(angle)*(shower.width/2+clearance/2),width:clearance,depth:shower.depth*.72};
+        const blocking=furnitureItems.find(other=>other.id!==shower.id&&furnitureOverlap(entry,other));
+        if(blocking)warnings.push(`${room.name}：淋浴入口側淨空受「${blocking.name}」阻擋，建議保留約 0.65m 進出空間`);
       }
       if(toilet&&shower&&furnitureDistance(toilet,shower)<.12)warnings.push(`${room.name}：馬桶與淋浴區配置過近，建議保留乾濕分離及出入空間`);
       if(vanity&&shower&&furnitureDistance(vanity,shower)<.12)warnings.push(`${room.name}：洗手台與淋浴區配置過近，請確認淋浴門及站立空間`);
@@ -1235,6 +1235,12 @@ export default function App() {
       const access:FurnitureItem={...counter,id:'kitchen-counter-access-check',x:counter.x+nx*(counter.depth/2+clearance/2),z:counter.z+nz*(counter.depth/2+clearance/2),width:counter.width*.94,depth:clearance};
       return !others.some(other=>other.id!==counter.id&&furnitureOverlap(access,other));
     };
+    const showerEntryClear=(shower:FurnitureItem,others:FurnitureItem[])=>{
+      const clearance=.65,angle=shower.rotation*Math.PI/180;
+      // The fixed glass leaves an opening on the shower's local +X side.
+      const access:FurnitureItem={...shower,id:'shower-entry-check',x:shower.x+Math.cos(angle)*(shower.width/2+clearance/2),z:shower.z-Math.sin(angle)*(shower.width/2+clearance/2),width:clearance,depth:shower.depth*.72};
+      return !others.some(other=>other.id!==shower.id&&furnitureOverlap(access,other));
+    };
     const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other))&&wardrobeAccessClear(item,placed);
     const placementIssues:string[]=[];
     for(const room of rooms){
@@ -1297,6 +1303,7 @@ export default function App() {
           if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
           if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
           if(template.kind==='kitchen-counter'&&!kitchenCounterAccessClear(candidate,placed)){failedApplianceAccess=true;continue;}
+          if(template.name==='淋浴區'&&!showerEntryClear(candidate,placed)){failedAccess=true;continue;}
           if(template.kind==='fridge'){
             const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84,rotation:candidate.rotation};
             if(placed.some(other=>other.kind!=='kitchen-counter'&&furnitureOverlap(access,other))){failedApplianceAccess=true;continue;}
