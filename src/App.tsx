@@ -6,7 +6,7 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, Maximiz
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
 
-function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; roomWidth: number; roomDepth: number; onReady?: () => void }) {
+function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
 
@@ -40,10 +40,40 @@ function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, onRe
       mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
     };
     const wallH = 3.1, thick = 0.16;
-    addWall(roomWidth, wallH, thick, 0, wallH/2, -roomDepth/2);
-    addWall(thick, wallH, roomDepth, -roomWidth/2, wallH/2, 0);
-    addWall(thick, wallH, roomDepth, roomWidth/2, wallH/2, 0);
-    addWall(roomWidth, wallH, thick, 0, wallH/2, roomDepth/2);
+    const addHorizontalOpeningWall = (z:number, side:string) => {
+      const isDoor = side === doorSide;
+      const isWindow = side === windowSide;
+      if (!isDoor && !isWindow) { addWall(roomWidth,wallH,thick,0,wallH/2,z); return; }
+      const openingWidth = isDoor ? Math.min(doorWidth,roomWidth*.7) : Math.min(windowWidth,roomWidth*.7);
+      const center = (isDoor ? doorOffset : windowOffset) * roomWidth;
+      const left = Math.max(0,center-openingWidth/2), right = Math.min(roomWidth,center+openingWidth/2);
+      addWall(left,wallH,thick,-roomWidth/2+left/2,wallH/2,z);
+      addWall(roomWidth-right,wallH,thick,-roomWidth/2+(right+roomWidth)/2,wallH/2,z);
+      if (isDoor) addWall(openingWidth,wallH-2.1,thick,-roomWidth/2+(left+right)/2,(wallH+2.1)/2,z);
+      else {
+        addWall(openingWidth,.9,thick,-roomWidth/2+(left+right)/2,.45,z);
+        addWall(openingWidth,wallH-2.1,thick,-roomWidth/2+(left+right)/2,(wallH+2.1)/2,z);
+      }
+    };
+    const addVerticalOpeningWall = (x:number, side:string) => {
+      const isDoor = side === doorSide;
+      const isWindow = side === windowSide;
+      if (!isDoor && !isWindow) { addWall(thick,wallH,roomDepth,x,wallH/2,0); return; }
+      const openingWidth = isDoor ? Math.min(doorWidth,roomDepth*.7) : Math.min(windowWidth,roomDepth*.7);
+      const center = (isDoor ? doorOffset : windowOffset) * roomDepth;
+      const near = Math.max(0,center-openingWidth/2), far = Math.min(roomDepth,center+openingWidth/2);
+      addWall(thick,wallH,near,x,wallH/2,-roomDepth/2+near/2);
+      addWall(thick,wallH,roomDepth-far,x,wallH/2,-roomDepth/2+(far+roomDepth)/2);
+      if (isDoor) addWall(thick,wallH-2.1,openingWidth,x,(wallH+2.1)/2,-roomDepth/2+(near+far)/2);
+      else {
+        addWall(thick,.9,openingWidth,x,.45,-roomDepth/2+(near+far)/2);
+        addWall(thick,wallH-2.1,openingWidth,x,(wallH+2.1)/2,-roomDepth/2+(near+far)/2);
+      }
+    };
+    addHorizontalOpeningWall(-roomDepth/2,'north');
+    addVerticalOpeningWall(-roomWidth/2,'west');
+    addVerticalOpeningWall(roomWidth/2,'east');
+    addHorizontalOpeningWall(roomDepth/2,'south');
     if (planLines.length) {
       // Convert approved normalized image segments into conceptual 3D partitions.
       for (const line of planLines) {
@@ -121,7 +151,7 @@ function Scene({ view, styleMode, ceiling, planLines, roomWidth, roomDepth, onRe
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, onReady]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -139,6 +169,12 @@ export default function App() {
   const [approvedLineIndexes,setApprovedLineIndexes]=useState<number[]>([]);
   const [roomWidth,setRoomWidth]=useState(10);
   const [roomDepth,setRoomDepth]=useState(8);
+  const [doorSide,setDoorSide]=useState('south');
+  const [doorOffset,setDoorOffset]=useState(0.5);
+  const [doorWidth,setDoorWidth]=useState(0.9);
+  const [windowSide,setWindowSide]=useState('north');
+  const [windowOffset,setWindowOffset]=useState(0.5);
+  const [windowWidth,setWindowWidth]=useState(1.5);
   const fileRef=useRef<HTMLInputElement>(null);
 
   const upload=(file?:File)=>{
@@ -163,7 +199,7 @@ export default function App() {
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
   const exportProject=()=>{
-    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[],disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
+    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[],disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
     setNotice('專案設定 JSON 已匯出。');
@@ -207,12 +243,24 @@ export default function App() {
           <label>空間深度<input type="number" min="2" max="40" step="0.1" value={roomDepth} onChange={e=>setRoomDepth(Math.min(40,Math.max(2,Number(e.target.value)||2)))}/></label>
           <small>依現場或圖面標註輸入整體空間估計尺寸；調整後會同步改變 3D 比例。預設值只是起始參考。</small>
         </div>
-        <div className="section-title">03 / 視覺風格</div>
+        <div className="section-title">03 / 門窗開口</div>
+        <div className="opening-panel">
+          <b>入口門</b>
+          <label>所在牆面<select value={doorSide} onChange={e=>setDoorSide(e.target.value)}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
+          <label>沿牆位置<input type="range" min=".1" max=".9" step=".01" value={doorOffset} onChange={e=>setDoorOffset(Number(e.target.value))}/><small>{Math.round(doorOffset*100)}%</small></label>
+          <label>門寬（公尺）<input type="number" min=".6" max="2" step=".05" value={doorWidth} onChange={e=>setDoorWidth(Math.min(2,Math.max(.6,Number(e.target.value)||.6)))}/></label>
+          <b>窗戶</b>
+          <label>所在牆面<select value={windowSide} onChange={e=>setWindowSide(e.target.value)}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
+          <label>沿牆位置<input type="range" min=".1" max=".9" step=".01" value={windowOffset} onChange={e=>setWindowOffset(Number(e.target.value))}/><small>{Math.round(windowOffset*100)}%</small></label>
+          <label>窗寬（公尺）<input type="number" min=".5" max="3" step=".05" value={windowWidth} onChange={e=>setWindowWidth(Math.min(3,Math.max(.5,Number(e.target.value)||.5)))}/></label>
+          <small>目前可在四面外牆各設定一個門與一個窗；窗台高 0.9 公尺、開口上緣 2.1 公尺，均為概念預設值。</small>
+        </div>
+        <div className="section-title">04 / 視覺風格</div>
         <div className="style-options">
           <button className={styleMode==='basic'?'style-card active':'style-card'} onClick={()=>setStyleMode('basic')}><span className="style-preview basic-preview"><i/></span><b>基本 3D</b><small>清晰結構模型</small></button>
           <button className={styleMode==='furnished'?'style-card active':'style-card'} onClick={()=>setStyleMode('furnished')}><span className="style-preview furnished-preview"><i/></span><b>情境家具</b><small>家具配置示意</small></button>
         </div>
-        <div className="section-title">04 / 空間檢視</div>
+        <div className="section-title">05 / 空間檢視</div>
         <div className="toggle-row"><span>顯示天花板</span><button className={ceiling?'switch on':'switch'} onClick={()=>setCeiling(v=>!v)} aria-label="切換天花板"><i/></button></div>
         <div className="sidebar-note"><WandSparkles size={16}/><span>目前使用瀏覽器端即時 3D，不需付費 AI API。目前可調整整體寬深比例；門窗與牆體精確尺寸仍需後續校正。</span></div>
       </aside>
@@ -222,7 +270,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[]} roomWidth={roomWidth} roomDepth={roomDepth}/>
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[]} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>W A S D / 方向鍵移動 · 目前為漫遊示範</>}</div>
           <button className="fullscreen-btn" onClick={()=>document.querySelector('.viewer')?.requestFullscreen?.()} title="全螢幕"><Maximize2 size={17}/></button>
