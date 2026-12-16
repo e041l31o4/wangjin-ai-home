@@ -1027,6 +1027,12 @@ export default function App() {
         if(sofa&&furnitureClearanceOverlap(item,sofa,.35))warnings.push(`${item.name}：與沙發間距不足 0.35m，可能影響坐下及起身動線`);
         if(tv&&furnitureClearanceOverlap(item,tv,.4))warnings.push(`${item.name}：與電視櫃間距不足 0.4m，建議保留取物及清潔空間`);
       }
+      if(item.kind==='kitchen-counter'){
+        const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.9;
+        const access:FurnitureItem={...item,id:'counter-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*.94,depth:clearance};
+        const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
+        if(blocking)warnings.push(`${item.name}：檯面前方備料及操作空間受「${blocking.name}」阻擋，建議保留約 0.9m`);
+      }
       if(item.kind==='fridge'){
         const access:FurnitureItem={...item,id:'fridge-access-check',x:item.x+Math.sin(item.rotation*Math.PI/180)*(item.depth/2+.42),z:item.z+Math.cos(item.rotation*Math.PI/180)*(item.depth/2+.42),width:item.width*.9,depth:.84};
         const blocking=furnitureItems.find(other=>other.id!==item.id&&other.kind!=='kitchen-counter'&&furnitureOverlap(access,other));
@@ -1143,6 +1149,12 @@ export default function App() {
       const access:FurnitureItem={...item,id:'wardrobe-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*.94,depth:clearance};
       return !others.some(other=>other.id!==item.id&&furnitureOverlap(access,other));
     };
+    const kitchenCounterAccessClear=(counter:FurnitureItem,others:FurnitureItem[])=>{
+      if(counter.kind!=='kitchen-counter')return true;
+      const angle=counter.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.9;
+      const access:FurnitureItem={...counter,id:'kitchen-counter-access-check',x:counter.x+nx*(counter.depth/2+clearance/2),z:counter.z+nz*(counter.depth/2+clearance/2),width:counter.width*.94,depth:clearance};
+      return !others.some(other=>other.id!==counter.id&&furnitureOverlap(access,other));
+    };
     const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other))&&wardrobeAccessClear(item,placed);
     const placementIssues:string[]=[];
     for(const room of rooms){
@@ -1204,9 +1216,12 @@ export default function App() {
           if(nearWindow(candidate,room)){failedWindow=true;continue;}
           if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
           if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
+          if(template.kind==='kitchen-counter'&&!kitchenCounterAccessClear(candidate,placed)){failedApplianceAccess=true;continue;}
           if(template.kind==='fridge'){
             const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84};
             if(placed.some(other=>other.kind!=='kitchen-counter'&&furnitureOverlap(access,other))){failedApplianceAccess=true;continue;}
+            const counter=placed.find(other=>other.kind==='kitchen-counter');
+            if(counter&&!kitchenCounterAccessClear(counter,[...placed,candidate])){failedApplianceAccess=true;continue;}
           }
           if(template.name==='茶几'){
             const prefix='智慧配置｜'+room.name+'｜';
