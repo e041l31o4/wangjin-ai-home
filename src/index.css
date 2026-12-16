@@ -114,3 +114,9 @@
 .camera-presets button{border:1px solid #dce3e9;background:#fff;color:#667789;border-radius:6px;padding:6px 9px;font-size:10px;cursor:pointer}
 .camera-presets button.active{background:#eaf2f6;border-color:#a9c2d1;color:#315d73;font-weight:700}
 @media(max-width:680px){.viewer-toolbar{flex-wrap:wrap;gap:7px}.camera-presets{order:3;width:100%;margin:0;justify-content:flex-start}.camera-presets button{flex:1;padding:8px 5px}.viewer{min-height:390px;height:calc(100svh - 250px)}}
+
+.manual-wall-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px;border:1px solid #d7e2e8;border-radius:9px;background:#f7fafb}
+.manual-wall-tools button{border:1px solid #b8cbd5;background:#fff;color:#315d73;border-radius:7px;padding:7px 10px;font-size:12px;cursor:pointer}
+.manual-wall-tools button.active{background:#315d73;color:#fff}
+.manual-wall-tools small{flex-basis:100%;color:#71818e;font-size:11px;line-height:1.5}
+.plan-lines{touch-action:pan-y}
