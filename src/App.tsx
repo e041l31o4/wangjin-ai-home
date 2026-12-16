@@ -480,17 +480,20 @@ export default function App() {
             <small>系統依橫直牆線交會推測封閉矩形，可能把家具或尺寸線誤判為房間。</small>
             {analysis.roomCandidates.length===0?<small>目前沒有足夠線段形成封閉房間輪廓；可手動新增房間分區。</small>:analysis.roomCandidates.map((candidate,index)=><div className="room-candidate" key={index}>
               <span>候選 {index+1} · {Math.round(candidate.width*100)}% × {Math.round(candidate.height*100)}%</span>
-              <button type="button" disabled={rooms.length>=12} onClick={()=>{const width=Math.max(.8,Math.min(roomWidth*.85,candidate.width*roomWidth));const depth=Math.max(.8,Math.min(roomDepth*.85,candidate.height*roomDepth));const room={id:crypto.randomUUID(),name:'辨識房間 '+(rooms.length+1),x:(candidate.x-.5)*roomWidth,z:(candidate.y-.5)*roomDepth,width,depth};setRooms(current=>[...current,room].slice(0,12));setSelectedRoomId(room.id);setNotice('已加入房間輪廓建議，請檢查位置、尺寸與房門設定。');}}>加入房間</button>
+              <button type="button" disabled={rooms.length>=12} onClick={()=>{const boundsWidth=Math.max(.2,planBounds.right-planBounds.left),boundsHeight=Math.max(.2,planBounds.bottom-planBounds.top);const width=Math.max(.8,Math.min(roomWidth*.98,candidate.width/boundsWidth*roomWidth));const depth=Math.max(.8,Math.min(roomDepth*.98,candidate.height/boundsHeight*roomDepth));const centerX=(candidate.x-planBounds.left)/boundsWidth,centerZ=(candidate.y-planBounds.top)/boundsHeight;const room={id:crypto.randomUUID(),name:'辨識房間 '+(rooms.length+1),x:Math.max(-roomWidth/2+width/2,Math.min(roomWidth/2-width/2,(centerX-.5)*roomWidth)),z:Math.max(-roomDepth/2+depth/2,Math.min(roomDepth/2-depth/2,(centerZ-.5)*roomDepth)),width,depth};setRooms(current=>[...current,room].slice(0,12));setSelectedRoomId(room.id);setNotice('已加入房間輪廓建議，請檢查位置、尺寸與房門設定。');}}>加入房間</button>
             </div>)}
           </div>
           <div className="room-candidate-panel opening-candidate-panel">
             <b>疑似門窗開口（需人工確認）</b>
             <small>比對同一直線上的牆線中斷位置。家具、圖面留白或掃描缺損也可能形成間隙；僅提供候選，不會自動修改模型。</small>
             {analysis.openingCandidates.length===0?<small>目前沒有足夠特徵的開口候選，可在下方手動設定門窗。</small>:analysis.openingCandidates.map((candidate,index)=>{
-              const side=candidate.side;
-              const span= candidate.axis==='horizontal'?roomWidth:roomDepth;
-              const openingSize=Math.max(.1,candidate.gap*span);
-              const offset=(candidate.start+candidate.end)/2;
+              const horizontal=candidate.axis==='horizontal';
+              const min=horizontal?planBounds.left:planBounds.top,max=horizontal?planBounds.right:planBounds.bottom;
+              const side=candidate.side??(candidate.position<=min+.06?(horizontal?'north':'west'):candidate.position>=max-.06?(horizontal?'south':'east'):null);
+              const boundsSpan=Math.max(.2,max-min);
+              const span=horizontal?roomWidth:roomDepth;
+              const openingSize=Math.max(.1,candidate.gap/boundsSpan*span);
+              const offset=Math.max(.05,Math.min(.95,((candidate.start+candidate.end)/2-min)/boundsSpan));
               const canApply=Boolean(side);
               const widthLabel=openingSize.toFixed(2)+' m（估算）';
               return <div className="room-candidate opening-candidate" key={index}>
