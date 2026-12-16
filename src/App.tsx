@@ -207,8 +207,12 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
                 return Math.abs(centerX-item.x)<doorHalfX+itemHalfX+.04&&Math.abs(centerZ-item.z)<doorHalfZ+itemHalfZ+.04;
               });
             };
+            const swingPathBlocked=(angle:number)=>{
+              for(let step=5;step<angle;step+=5)if(overlapsFurniture(step))return true;
+              return overlapsFurniture(angle);
+            };
             let safeAngle=opening.angle;
-            while(safeAngle>0&&overlapsFurniture(safeAngle))safeAngle=Math.max(0,safeAngle-5);
+            while(safeAngle>0&&swingPathBlocked(safeAngle))safeAngle=Math.max(0,safeAngle-5);
             leafGroup.rotation.y=baseAngle+swingSign*safeAngle*Math.PI/180;
             if(safeAngle<opening.angle)leafGroup.userData.collisionAdjusted=true;
             const leafPanel=new THREE.Mesh(new THREE.BoxGeometry(leafWidth,leafHeight,.045),doorMat);
