@@ -6,10 +6,13 @@ export type PlanLine = {
   strength: number;
 };
 
-export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number };\n\nexport type PlanAnalysis = {
+export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number };
+
+export type PlanAnalysis = {
   width: number;
   height: number;
   lines: PlanLine[];
+  roomCandidates: PlanRoomCandidate[];
   confidence: 'low' | 'medium' | 'high';
   note: string;
 };
