@@ -33,6 +33,15 @@ function furnitureCorners(item:FurnitureItem){
   const angle=item.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
   return [[-item.width/2,-item.depth/2],[item.width/2,-item.depth/2],[item.width/2,item.depth/2],[-item.width/2,item.depth/2]].map(([x,z])=>({x:item.x+x*cos+z*sin,z:item.z-x*sin+z*cos}));
 }
+function clampFurnitureGroupToFloor(items:FurnitureItem[],roomWidth:number,roomDepth:number):FurnitureItem[]{
+  if(!items.length)return items;
+  const points=items.flatMap(furnitureCorners);
+  const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x));
+  const back=Math.min(...points.map(p=>p.z)),front=Math.max(...points.map(p=>p.z));
+  const dx=right-left>roomWidth?-(left+right)/2:left< -roomWidth/2?-roomWidth/2-left:right>roomWidth/2?roomWidth/2-right:0;
+  const dz=front-back>roomDepth?-(back+front)/2:back< -roomDepth/2?-roomDepth/2-back:front>roomDepth/2?roomDepth/2-front:0;
+  return items.map(item=>clampFurnitureToFloor({...item,x:item.x+dx,z:item.z+dz},roomWidth,roomDepth));
+}
 function clampFurnitureToFloor(item:FurnitureItem,roomWidth:number,roomDepth:number):FurnitureItem{
   const angle=item.rotation*Math.PI/180;
   const halfX=(Math.abs(Math.cos(angle))*item.width+Math.abs(Math.sin(angle))*item.depth)/2;
@@ -1106,17 +1115,17 @@ export default function App() {
 
   const duplicateSelectedFurniture=()=>{
     const roomLeft=-roomWidth/2,roomRight=roomWidth/2,roomBack=-roomDepth/2,roomFront=roomDepth/2;
-    const copies=selectedFurniture.slice(0,60-furnitureItems.length).map((item,index)=>({...item,id:crypto.randomUUID(),name:`${item.name} 複本`,x:Math.max(roomLeft+item.width/2,Math.min(roomRight-item.width/2,item.x+.35+(index%3)*.12)),z:Math.max(roomBack+item.depth/2,Math.min(roomFront-item.depth/2,item.z+.35))}));
+    const copies=selectedFurniture.slice(0,60-furnitureItems.length).map((item,index)=>clampFurnitureToFloor({...item,id:crypto.randomUUID(),name:`${item.name} 複本`,x:item.x+.35+(index%3)*.12,z:item.z+.35},roomWidth,roomDepth));
     setFurnitureItems(items=>[...items,...copies]);setSelectedFurnitureIds(copies.map(item=>item.id));
   };
   const mirrorSelectedFurniture=()=>{
     if(!selectedFurniture.length)return;
     const center=selectedFurniture.reduce((sum,item)=>sum+item.x,0)/selectedFurniture.length;
-    setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,2*center-item.x)),rotation:(360-item.rotation)%360}:item));
+    setFurnitureItems(items=>{const mirrored=items.filter(item=>selectedFurnitureIds.includes(item.id)).map(item=>({...item,x:2*center-item.x,rotation:(360-item.rotation)%360}));const adjusted=clampFurnitureGroupToFloor(mirrored,roomWidth,roomDepth);const byId=new Map(adjusted.map(item=>[item.id,item]));return items.map(item=>byId.get(item.id)??item);});
   };
   const moveSelectedFurniture=(dx:number,dz:number)=>{
     if(!selectedFurniture.length)return;
-    setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,Math.round((item.x+dx)*10)/10)),z:Math.max(-roomDepth/2+item.depth/2,Math.min(roomDepth/2-item.depth/2,Math.round((item.z+dz)*10)/10))}:item));
+    setFurnitureItems(items=>{const moved=items.filter(item=>selectedFurnitureIds.includes(item.id)).map(item=>({...item,x:Math.round((item.x+dx)*10)/10,z:Math.round((item.z+dz)*10)/10}));const adjusted=clampFurnitureGroupToFloor(moved,roomWidth,roomDepth);const byId=new Map(adjusted.map(item=>[item.id,item]));return items.map(item=>byId.get(item.id)??item);});
   };
   const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?clampFurnitureToFloor({...item,x,z},roomWidth,roomDepth):item));
   const addCurtainAtWindow=()=>{
