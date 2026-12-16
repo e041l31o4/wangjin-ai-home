@@ -39,7 +39,33 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     gray[i] = Math.round((pixels[p] * 299 + pixels[p + 1] * 587 + pixels[p + 2] * 114) / 1000);
     sum += gray[i];
   }
-  const threshold = clamp((sum / gray.length) * 0.62, 65, 185);
+  // Otsu thresholding adapts to bright scans, gray paper and darker CAD exports.
+  // A small histogram pass is cheap at the 900px analysis limit and avoids relying
+  // on one fixed fraction of the image's average brightness.
+  const histogram = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) histogram[gray[i]]++;
+  let weightedTotal = 0;
+  for (let i = 0; i < 256; i++) weightedTotal += i * histogram[i];
+  let backgroundWeight = 0;
+  let backgroundSum = 0;
+  let bestVariance = -1;
+  let otsuThreshold = 128;
+  for (let i = 0; i < 256; i++) {
+    backgroundWeight += histogram[i];
+    if (!backgroundWeight) continue;
+    const foregroundWeight = gray.length - backgroundWeight;
+    if (!foregroundWeight) break;
+    backgroundSum += i * histogram[i];
+    const backgroundMean = backgroundSum / backgroundWeight;
+    const foregroundMean = (weightedTotal - backgroundSum) / foregroundWeight;
+    const variance = backgroundWeight * foregroundWeight * (backgroundMean - foregroundMean) ** 2;
+    if (variance > bestVariance) {
+      bestVariance = variance;
+      otsuThreshold = i;
+    }
+  }
+  // Clamp extremes so faint gray wall strokes are not discarded on washed-out scans.
+  const threshold = clamp(otsuThreshold, 55, 205);
   const proposals: PlanLine[] = [];
 
   const scan = (axis: PlanLine['axis'], outer: number, inner: number) => {
@@ -47,10 +73,23 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     const found: { position: number; start: number; end: number; strength: number }[] = [];
     for (let a = 0; a < outer; a++) {
       let runStart = -1;
+      let gapStart = -1;
       for (let b = 0; b <= inner; b++) {
         const dark = b < inner && (axis === 'horizontal' ? gray[a * width + b] : gray[b * width + a]) < threshold;
-        if (dark && runStart < 0) runStart = b;
-        if ((!dark || b === inner) && runStart >= 0) {
+        if (dark) {
+          if (runStart < 0) runStart = b;
+          gapStart = -1;
+        } else if (runStart >= 0 && b < inner) {
+          // Bridge tiny anti-aliasing breaks in scanned wall strokes, but not real door gaps.
+          if (gapStart < 0) gapStart = b;
+          if (b - gapStart <= Math.max(1, Math.round(inner * 0.006))) continue;
+          const runEnd = gapStart - 1;
+          if (runEnd - runStart + 1 >= minRun) {
+            found.push({ position: (a + 0.5) / outer, start: runStart / inner, end: (runEnd + 1) / inner, strength: (runEnd - runStart + 1) / inner });
+          }
+          runStart = -1;
+          gapStart = -1;
+        } else if (b === inner && runStart >= 0) {
           const runEnd = b - 1;
           if (runEnd - runStart + 1 >= minRun) {
             found.push({ position: (a + 0.5) / outer, start: runStart / inner, end: (runEnd + 1) / inner, strength: (runEnd - runStart + 1) / inner });
@@ -103,7 +142,8 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   roomCandidates.sort((a,b)=>b.score*a.width*a.height-a.score*b.width*b.height);
   const selectedRooms=roomCandidates.slice(0,12);
   const strong = lines.filter(line => line.strength > 0.12).length;
-  const confidence: PlanAnalysis['confidence'] = strong >= 12 ? 'high' : strong >= 5 ? 'medium' : 'low';
+  const contrast = Math.max(...gray) - Math.min(...gray);
+  const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
   return {
     width, height, lines, roomCandidates:selectedRooms, confidence,
     note: lines.length
