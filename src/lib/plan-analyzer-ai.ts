@@ -67,7 +67,7 @@ function cropPlanContent(image: HTMLImageElement) {
   for (let y = 0; y < sourceHeight; y++) if (rowCounts[y] >= rowMin) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   for (let x = 0; x < sourceWidth; x++) if (colCounts[x] >= colMin) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
 
-  if (maxX < minX || maxY < minY) return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false };
+  if (maxX < minX || maxY < minY) return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false, left: 0, top: 0, normWidth: 1, normHeight: 1 };
   const boxWidth = maxX - minX + 1, boxHeight = maxY - minY + 1;
   // Do not crop when content already fills the page; avoid trimming edge walls.
   if (boxWidth > sourceWidth * 0.97 && boxHeight > sourceHeight * 0.97) {
@@ -83,7 +83,7 @@ function cropPlanContent(image: HTMLImageElement) {
   const cropContext = cropped.getContext('2d');
   if (!cropContext) throw new Error('無法建立家配圖裁切結果');
   cropContext.drawImage(source, minX, minY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-  return { canvas: cropped, width: cropWidth, height: cropHeight, cropped: true };
+  return { canvas: cropped, width: cropWidth, height: cropHeight, cropped: true, left: minX / sourceWidth, top: minY / sourceHeight, normWidth: cropWidth / sourceWidth, normHeight: cropHeight / sourceHeight };
 }
 
 export async function analyzePlanImageAI(
@@ -167,7 +167,7 @@ export async function analyzePlanImageAI(
 
   // The 3D renderer currently supports axis-aligned wall segments. Keep the
   // source image coordinate system intact; never invent a rectangular outline.
-  const lines: PlanLine[] = geometry.walls.flatMap<PlanLine>((wall): PlanLine[] => {
+  const localLines: PlanLine[] = geometry.walls.flatMap<PlanLine>((wall): PlanLine[] => {
     const dx = wall.p2[0] - wall.p1[0];
     const dy = wall.p2[1] - wall.p1[1];
     const length = Math.hypot(dx, dy);
@@ -192,6 +192,9 @@ export async function analyzePlanImageAI(
     }
     return [];
   }).filter(line => line.end - line.start >= 0.025);
+  const lines: PlanLine[] = localLines.map(line => line.axis === 'horizontal'
+    ? { ...line, position: source.top + line.position * source.normHeight, start: source.left + line.start * source.normWidth, end: source.left + line.end * source.normWidth }
+    : { ...line, position: source.left + line.position * source.normWidth, start: source.top + line.start * source.normHeight, end: source.top + line.end * source.normHeight });
 
   const roomCandidates: PlanRoomCandidate[] = geometry.rooms.map(room => {
     const xs = room.polygon.map(point => point[0]);
@@ -199,10 +202,10 @@ export async function analyzePlanImageAI(
     const minX = Math.min(...xs), maxX = Math.max(...xs);
     const minY = Math.min(...ys), maxY = Math.max(...ys);
     return {
-      x: (minX + maxX) / (2 * width),
-      y: (minY + maxY) / (2 * height),
-      width: (maxX - minX) / width,
-      height: (maxY - minY) / height,
+      x: source.left + ((minX + maxX) / (2 * width)) * source.normWidth,
+      y: source.top + ((minY + maxY) / (2 * height)) * source.normHeight,
+      width: ((maxX - minX) / width) * source.normWidth,
+      height: ((maxY - minY) / height) * source.normHeight,
       score: Math.min(1, room.area_px / (width * height)),
     };
   });
@@ -211,7 +214,7 @@ export async function analyzePlanImageAI(
   // Preserve model-detected door/window components as reviewable opening candidates.
   // The editor currently consumes axis-aligned candidates; rotated openings are
   // skipped rather than being forced onto an incorrect wall.
-  const openingCandidates: PlanOpeningCandidate[] = geometry.openings.flatMap((opening): PlanOpeningCandidate[] => {
+  const localOpenings: PlanOpeningCandidate[] = geometry.openings.flatMap((opening): PlanOpeningCandidate[] => {
     const angle = ((opening.angle % 180) + 180) % 180;
     const isHorizontal = Math.min(angle, 180 - angle) <= 12;
     const isVertical = Math.abs(angle - 90) <= 12;
@@ -245,10 +248,14 @@ export async function analyzePlanImageAI(
     }];
   });
 
+  const openingCandidates: PlanOpeningCandidate[] = localOpenings.map(opening => opening.axis === 'horizontal'
+    ? { ...opening, position: source.top + opening.position * source.normHeight, start: source.left + opening.start * source.normWidth, end: source.left + opening.end * source.normWidth }
+    : { ...opening, position: source.left + opening.position * source.normWidth, start: source.top + opening.start * source.normHeight, end: source.top + opening.end * source.normHeight });
+
   const meanConfidence = confidenceSum / (width * height);
   return {
-    width,
-    height,
+    width: Math.max(1, Math.round(image.naturalWidth * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
+    height: Math.max(1, Math.round(image.naturalHeight * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
     lines,
     roomCandidates,
     openingCandidates,
