@@ -159,7 +159,7 @@ export default function App() {
         <label className="field-label">專案名稱</label><input className="project-input" value={projectName} onChange={e=>setProjectName(e.target.value)}/>
         <div className="section-title">01 / 匯入家配圖</div>
         <button className="upload-zone" onClick={()=>fileRef.current?.click()}>
-          {imageUrl?<img src={imageUrl} alt="已上傳家配圖"/>:<><span className="upload-icon"><FileImage size={23}/></span><b>上傳家配圖</b><small>JPG、PNG、WebP · 最大 15 MB</small><span className="upload-cta"><Upload size={15}/> 選擇檔案</span></>}
+          {imageUrl?<span className="plan-preview"><img src={imageUrl} alt="已上傳家配圖"/>{analysis&&<svg className="plan-lines" viewBox="0 0 1000 1000" preserveAspectRatio="none">{analysis.lines.map((line,i)=>line.axis==='horizontal'?<line key={i} x1="0" x2="1000" y1={line.position*1000} y2={line.position*1000}/>:<line key={i} y1="0" y2="1000" x1={line.position*1000} x2={line.position*1000}/>)}</svg>}</span>:<><span className="upload-icon"><FileImage size={23}/></span><b>上傳家配圖</b><small>JPG、PNG、WebP · 最大 15 MB</small><span className="upload-cta"><Upload size={15}/> 選擇檔案</span></>}
         </button>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>upload(e.target.files?.[0])}/>
         {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
