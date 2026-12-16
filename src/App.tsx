@@ -1780,8 +1780,7 @@ export default function App() {
         </div>}
         {analysis&&<div className="line-editor">
           <div className="line-editor-head"><b>04 / 牆線採用設定</b><span>{approvedLineIndexes.length} / {analysis.lines.length} 已採用 · 橫 {analysis.lines.filter(line=>line.axis==='horizontal').length} · 直 {analysis.lines.filter(line=>line.axis==='vertical').length}</span></div>
-</div>
-          <p>勾選的線段會投影成 3D 概念牆體；可取消勾選排除誤判。</p>
+          <p>自動房間輪廓已先建立 3D 區域；線段清單僅供進階校正，不是必要操作。</p>
           <div className="line-list">{analysis.lines.map((line,index)=><label className="line-item" key={index}>
             <input type="checkbox" checked={approvedLineIndexes.includes(index)} onChange={e=>setApprovedLineIndexes(current=>e.target.checked?[...current,index]:current.filter(value=>value!==index))}/>
             <span className={line.axis==='horizontal'?'axis-tag axis-h':'axis-tag axis-v'}>{line.axis==='horizontal'?'橫':'直'}</span>
