@@ -597,7 +597,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       }
       for (const line of merged) {
         if (line.axis === 'horizontal') {
-          if(line.position<planBounds.top||line.position>planBounds.bottom||line.position<=planBounds.top+.006||line.position>=planBounds.bottom-.006)continue;
+          if(line.position<planBounds.top||line.position>planBounds.bottom)continue;
           const start=mapX(line.start),end=mapX(line.end),position=mapZ(line.position);
           const length=(end-start)*roomWidth;
           if(length<.12)continue;
@@ -605,7 +605,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
           const z=-roomDepth/2+position*roomDepth;
           addWall(length,wallH,.13,x,wallH/2,z);
         } else {
-          if(line.position<planBounds.left||line.position>planBounds.right||line.position<=planBounds.left+.006||line.position>=planBounds.right-.006)continue;
+          if(line.position<planBounds.left||line.position>planBounds.right)continue;
           const start=mapZ(line.start),end=mapZ(line.end),position=mapX(line.position);
           const length=(end-start)*roomDepth;
           if(length<.12)continue;
