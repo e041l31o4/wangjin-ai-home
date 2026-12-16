@@ -1080,6 +1080,19 @@ export default function App() {
       const corners=furnitureCorners(item);
       const fitsRoom=rooms.length?rooms.some(room=>corners.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)):corners.every(p=>p.x>=-roomWidth/2-.02&&p.x<=roomWidth/2+.02&&p.z>=-roomDepth/2-.02&&p.z<=roomDepth/2+.02);
       if(!fitsRoom)warnings.push(`${item.name}：超出房間範圍或未完整落在任何已設定房間內`);
+      if(item.kind==='bed'){
+        const angle=item.rotation*Math.PI/180;
+        const sideX=Math.cos(angle),sideZ=-Math.sin(angle);
+        const sideClearance=.55,footClearance=.6;
+        for(const sign of [-1,1]){
+          const access:FurnitureItem={...item,id:'bed-side-access-check',x:item.x+sideX*sign*(item.width/2+sideClearance/2),z:item.z+sideZ*sign*(item.width/2+sideClearance/2),width:sideClearance,depth:item.depth*.82,rotation:item.rotation};
+          const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
+          if(blocking)warnings.push(`${item.name}：${sign<0?'左':'右'}側下床動線受「${blocking.name}」阻擋，建議保留約 0.55m`);
+        }
+        const foot:FurnitureItem={...item,id:'bed-foot-access-check',x:item.x+Math.sin(angle)*(item.depth/2+footClearance/2),z:item.z+Math.cos(angle)*(item.depth/2+footClearance/2),width:item.width*.86,depth:footClearance,rotation:item.rotation};
+        const footBlocker=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(foot,other));
+        if(footBlocker)warnings.push(`${item.name}：床尾通道受「${footBlocker.name}」阻擋，建議保留約 0.6m`);
+      }
       if(item.kind==='wardrobe'){
         const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.65;
         const access:FurnitureItem={...item,id:'wardrobe-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*.94,depth:clearance};
