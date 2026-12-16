@@ -10,7 +10,7 @@ type LightingMode = 'day' | 'evening' | 'night';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number; doorHinge?:'left'|'right'; doorAngle?:number; doorSwing?:'in'|'out'; windowSide?:'north'|'south'|'east'|'west'|'none'; windowOffset?:number; windowWidth?:number };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
-type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'curtain'|'ceiling-light'|'plant'|'tv-screen'|'box';
+type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'fridge'|'curtain'|'ceiling-light'|'plant'|'tv-screen'|'box';
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
 const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string}[]=[
   {kind:'bed',name:'雙人床',width:1.8,depth:2,height:.38,color:'#d7c2aa'},
@@ -21,6 +21,7 @@ const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:numbe
   {kind:'tv-cabinet',name:'電視櫃',width:1.6,depth:.42,height:.52,color:'#a58b70'},
   {kind:'desk',name:'書桌',width:1.2,depth:.62,height:.76,color:'#a98562'},
   {kind:'kitchen-counter',name:'廚具檯面',width:1.8,depth:.62,height:.9,color:'#b8a18a'},
+  {kind:'fridge',name:'雙門冰箱',width:.72,depth:.72,height:1.85,color:'#cbd2d5'},
   {kind:'curtain',name:'落地窗簾',width:1.8,depth:.16,height:2.35,color:'#d8d1c5'},
   {kind:'ceiling-light',name:'吸頂燈',width:.48,depth:.48,height:.14,color:'#e8dfc7'},
   {kind:'plant',name:'室內植栽',width:.5,depth:.5,height:1.25,color:'#638b62'},
@@ -763,6 +764,14 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           // Two-burner hob on the opposite side.
           addDetail(w*.28,.018,d*.25,w*.25,h*.53,0,'#333b40');
           for(const x of [w*.19,w*.31])addCylinder(.055,.055,.012,x,h*.548,-d*.02,'#aeb4b6');
+        }else if(kind==='fridge'){
+          // Freestanding refrigerator with split doors, freezer seam and recessed handles.
+          addDetail(w*.96,h*.98,d*.94,0,0,0,'#d9dfe1');
+          addDetail(w*.9,h*.45,.018,-w*.02,h*.25,d*.49,'#edf0f1');
+          addDetail(w*.9,h*.43,.018,-w*.02,-h*.24,d*.49,'#c9d1d4');
+          addDetail(.012,h*.92,.025,w*.02,0,d*.505,'#8d999e');
+          addDetail(.035,h*.18,.035,w*.34,h*.2,d*.53,'#7d898e');
+          addDetail(.035,h*.14,.035,w*.34,-h*.27,d*.53,'#7d898e');
         }else if(kind==='curtain'){
           addDetail(w*.98,.055,d*.7,0,h*.48,0,'#8b7966');
           const folds= Math.max(5,Math.min(13,Math.round(w*6)));
@@ -1018,6 +1027,13 @@ export default function App() {
         if(sofa&&furnitureClearanceOverlap(item,sofa,.35))warnings.push(`${item.name}：與沙發間距不足 0.35m，可能影響坐下及起身動線`);
         if(tv&&furnitureClearanceOverlap(item,tv,.4))warnings.push(`${item.name}：與電視櫃間距不足 0.4m，建議保留取物及清潔空間`);
       }
+      if(item.kind==='fridge'){
+        const access:FurnitureItem={...item,id:'fridge-access-check',x:item.x+Math.sin(item.rotation*Math.PI/180)*(item.depth/2+.42),z:item.z+Math.cos(item.rotation*Math.PI/180)*(item.depth/2+.42),width:item.width*.9,depth:.84};
+        const blocking=furnitureItems.find(other=>other.id!==item.id&&other.kind!=='kitchen-counter'&&furnitureOverlap(access,other));
+        if(blocking)warnings.push(`${item.name}：冰箱前方開門及取物空間受「${blocking.name}」阻擋，建議保留約 0.84m`);
+        const counter=furnitureItems.find(other=>other.kind==='kitchen-counter'&&other.name.includes(item.name.split('｜')[1]??''));
+        if(counter){const gap=Math.hypot(item.x-counter.x,item.z-counter.z)-Math.hypot(item.width,item.depth)/2-Math.hypot(counter.width,counter.depth)/2;if(gap>1.8)warnings.push(`${item.name} 與廚具檯面距離偏遠，備料及取物動線可能不順`);}
+      }
       if(item.kind==='sofa'){
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.includes(item.name.split('｜')[1]??''));
         if(tv){
@@ -1103,7 +1119,7 @@ export default function App() {
       }
       if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]},{kind:'box',name:'茶几',width:Math.min(1.05,w*.36),depth:Math.min(.58,d*.2),height:.42,color:'#b99b7c',positions:[[0,0],[0,.12],[0,-.12]]}];
       if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
-      if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]}];
+      if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面（含水槽及爐台）',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]},{kind:'fridge',name:'雙門冰箱',width:Math.min(.72,w*.28),depth:Math.min(.72,d*.3),height:1.85,color:'#cbd2d5',positions:[[.32,.25],[-.32,.25],[.32,-.25],[-.32,-.25]]}];
       if(type==='bathroom')return [{kind:'box',name:'衛浴設備示意',width:Math.min(.85,w*.38),depth:Math.min(.75,d*.35),height:.7,color:'#d9e1e4',positions:[[-.28,-.25],[.28,-.25],[-.28,.25],[.28,.25]]}];
       if(type==='study')return [{kind:'desk',name:'書桌',width:Math.min(1.2,w*.62),depth:Math.min(.62,d*.34),height:.76,color:'#a98562',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]}];
       return [{kind:'box',name:'收納家具',width:Math.min(1.2,w*.45),depth:Math.min(.7,d*.35),height:.75,color:'#b8a18a',positions:[[0,0],[-.25,-.2],[.25,.2]]}];
@@ -1180,7 +1196,7 @@ export default function App() {
             candidates.push({x:room.x+room.width/2-halfAcross-wallInset,z:room.z+along,rotation});
           }
         }
-        let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false,failedAccess=false;
+        let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false,failedAccess=false,failedApplianceAccess=false;
         for(const spot of candidates){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
           if(!inside(candidate,room)){failedBounds=true;continue;}
@@ -1188,6 +1204,10 @@ export default function App() {
           if(nearWindow(candidate,room)){failedWindow=true;continue;}
           if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
           if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
+          if(template.kind==='fridge'){
+            const access:FurnitureItem={...candidate,id:'fridge-access-check',x:candidate.x+Math.sin(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),z:candidate.z+Math.cos(candidate.rotation*Math.PI/180)*(candidate.depth/2+.42),width:candidate.width*.9,depth:.84};
+            if(placed.some(other=>other.kind!=='kitchen-counter'&&furnitureOverlap(access,other))){failedApplianceAccess=true;continue;}
+          }
           if(template.name==='茶几'){
             const prefix='智慧配置｜'+room.name+'｜';
             const sofa=placed.find(other=>other.kind==='sofa'&&other.name.startsWith(prefix));
@@ -1197,7 +1217,7 @@ export default function App() {
           accepted=candidate;break;
         }
         if(!accepted){
-          const reason=failedAccess?'衣櫃前方不足 0.65m，無法保留開櫃空間':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
+          const reason=failedApplianceAccess?'冰箱前方不足 0.84m，無法保留開門及取物空間':failedAccess?'衣櫃前方不足 0.65m，無法保留開櫃空間':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
           placementIssues.push(room.name+'｜'+template.name+'：'+reason);
           continue;
         }
