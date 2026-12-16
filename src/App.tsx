@@ -183,6 +183,8 @@ export default function App() {
   const [analyzing,setAnalyzing]=useState(false);
   const [approvedLineIndexes,setApprovedLineIndexes]=useState<number[]>([]);
   const [restoredLines,setRestoredLines]=useState<PlanLine[]>([]);
+  const [sessionReady,setSessionReady]=useState(false);
+  const [lastSaved,setLastSaved]=useState('');
   const [roomWidth,setRoomWidth]=useState(10);
   const [roomDepth,setRoomDepth]=useState(8);
   const [doorSide,setDoorSide]=useState('south');
@@ -194,6 +196,44 @@ export default function App() {
   const fileRef=useRef<HTMLInputElement>(null);
   const projectFileRef=useRef<HTMLInputElement>(null);
   const activeLines=analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines;
+
+  useEffect(()=>{
+    try{
+      const raw=localStorage.getItem('wangjin-ai-home-session-v1');
+      if(raw){
+        const data=JSON.parse(raw);
+        if(data?.app==='WANGJIN AI HOME'){
+          if(typeof data.projectName==='string')setProjectName(data.projectName);
+          if(Number.isFinite(data.roomWidth)&&data.roomWidth>=2&&data.roomWidth<=40)setRoomWidth(data.roomWidth);
+          if(Number.isFinite(data.roomDepth)&&data.roomDepth>=2&&data.roomDepth<=40)setRoomDepth(data.roomDepth);
+          if(data.styleMode==='furnished'||data.styleMode==='basic')setStyleMode(data.styleMode);
+          if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
+          setCeiling(Boolean(data.ceiling));
+          if(Array.isArray(data.lines))setRestoredLines(data.lines.filter((v:PlanLine)=>v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end));
+          if(['north','south','east','west'].includes(data.doorSide))setDoorSide(data.doorSide);
+          if(Number.isFinite(data.doorOffset))setDoorOffset(data.doorOffset);
+          if(Number.isFinite(data.doorWidth))setDoorWidth(data.doorWidth);
+          if(['north','south','east','west'].includes(data.windowSide))setWindowSide(data.windowSide);
+          if(Number.isFinite(data.windowOffset))setWindowOffset(data.windowOffset);
+          if(Number.isFinite(data.windowWidth))setWindowWidth(data.windowWidth);
+          setLastSaved(typeof data.savedAt==='string'?data.savedAt:'上次工作階段');
+          setNotice('已從此瀏覽器恢復上次編輯設定；原始家配圖需重新上傳。');
+        }
+      }
+    }catch{localStorage.removeItem('wangjin-ai-home-session-v1');}
+    setSessionReady(true);
+  },[]);
+  useEffect(()=>{
+    if(!sessionReady)return;
+    const savedAt=new Date().toLocaleString('zh-TW',{hour12:false});
+    const data={app:'WANGJIN AI HOME',projectName,roomWidth,roomDepth,styleMode,view,ceiling,lines:activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,savedAt};
+    try{localStorage.setItem('wangjin-ai-home-session-v1',JSON.stringify(data));setLastSaved(savedAt);}catch{setNotice('瀏覽器儲存空間不足；請匯出 JSON 備份專案。');}
+  },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth]);
+  const clearLocalSession=()=>{
+    localStorage.removeItem('wangjin-ai-home-session-v1');
+    setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);
+    setNotice('已清除本機自動儲存資料。');
+  };
 
   const upload=(file?:File)=>{
     if(!file)return;
@@ -260,6 +300,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="side-heading"><div><span className="eyebrow">WORKSPACE</span><h1>空間工作室</h1></div><button className="icon-btn" title="說明"><CircleHelp size={18}/></button></div>
         <label className="field-label">專案名稱</label><input className="project-input" value={projectName} onChange={e=>setProjectName(e.target.value)}/>
+        <div className="session-status"><span><i/> 本機自動儲存</span><small>{lastSaved ? "最近儲存：" + lastSaved : "尚未儲存"}</small><button type="button" onClick={clearLocalSession}>清除</button></div>
         <div className="section-title">01 / 匯入家配圖</div>
         <button className="upload-zone" onClick={()=>fileRef.current?.click()}>
           {imageUrl?<span className="plan-preview"><img src={imageUrl} alt="已上傳家配圖"/>{analysis&&<svg className="plan-lines" viewBox="0 0 1000 1000" preserveAspectRatio="none">{analysis.lines.map((line,i)=>line.axis==='horizontal'?<line key={i} x1={line.start*1000} x2={line.end*1000} y1={line.position*1000} y2={line.position*1000}/>:<line key={i} y1={line.start*1000} y2={line.end*1000} x1={line.position*1000} x2={line.position*1000}/>)}</svg>}</span>:<><span className="upload-icon"><FileImage size={23}/></span><b>上傳家配圖</b><small>JPG、PNG、WebP · 最大 15 MB</small><span className="upload-cta"><Upload size={15}/> 選擇檔案</span></>}
