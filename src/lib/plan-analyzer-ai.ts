@@ -102,7 +102,7 @@ export async function analyzePlanImageAI(
 
   // The 3D renderer currently supports axis-aligned wall segments. Keep the
   // source image coordinate system intact; never invent a rectangular outline.
-  const lines: PlanLine[] = geometry.walls.flatMap(wall => {
+  const lines: PlanLine[] = geometry.walls.flatMap<PlanLine>((wall): PlanLine[] => {
     const dx = wall.p2[0] - wall.p1[0];
     const dy = wall.p2[1] - wall.p1[1];
     const length = Math.hypot(dx, dy);
