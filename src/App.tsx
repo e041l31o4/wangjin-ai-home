@@ -1056,7 +1056,18 @@ export default function App() {
         const roomName=item.name.split('｜')[1];
         const roomPrefix=roomName?`智慧配置｜${roomName}｜`:'';
         const counter=(roomPrefix?counters.find(other=>other.name.startsWith(roomPrefix)):undefined)??counters.sort((a,b)=>furnitureDistance(item,a)-furnitureDistance(item,b))[0];
-        if(counter){const gap=furnitureDistance(item,counter);if(gap>1.8)warnings.push(`${item.name} 與廚具檯面距離偏遠（約 ${gap.toFixed(2)}m），備料及取物動線可能不順`);}
+        if(counter){
+          const gap=furnitureDistance(item,counter);
+          if(gap>1.8)warnings.push(`${item.name} 與廚具檯面距離偏遠（約 ${gap.toFixed(2)}m），備料及取物動線可能不順`);
+          const angle=counter.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+          const appliancePoint=(localX:number)=>({x:counter.x+localX*cos,z:counter.z-localX*sin});
+          const sink=appliancePoint(-counter.width*.2),hob=appliancePoint(counter.width*.25);
+          const sinkDistance=Math.hypot(item.x-sink.x,item.z-sink.z);
+          const hobDistance=Math.hypot(item.x-hob.x,item.z-hob.z);
+          if(sinkDistance>2.7)warnings.push(`${item.name} 至水槽工作點約 ${sinkDistance.toFixed(2)}m，取水與備料動線偏長`);
+          if(hobDistance>2.7)warnings.push(`${item.name} 至爐台工作點約 ${hobDistance.toFixed(2)}m，取食材與烹調動線偏長`);
+          if(sinkDistance<.6||hobDistance<.6)warnings.push(`${item.name} 與檯面工作點過近，請確認冰箱門片及站立操作空間`);
+        }
       }
       if(item.kind==='sofa'){
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.includes(item.name.split('｜')[1]??''));
