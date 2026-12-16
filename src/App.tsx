@@ -152,6 +152,70 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     addVerticalOpeningWall(-roomWidth/2,'west');
     addVerticalOpeningWall(roomWidth/2,'east');
     addHorizontalOpeningWall(roomDepth/2,'south');
+    // Add visible architectural details to the configured outer-wall openings.
+    const frameMat=new THREE.MeshStandardMaterial({color:'#f7f3ec',roughness:.58});
+    const doorMat=new THREE.MeshStandardMaterial({color:'#9a7658',roughness:.62});
+    const glassMat=new THREE.MeshPhysicalMaterial({color:'#b9dce8',transparent:true,opacity:.34,roughness:.12,metalness:.08,side:THREE.DoubleSide});
+    const metalMat=new THREE.MeshStandardMaterial({color:'#b9a477',metalness:.72,roughness:.28});
+    const openingBox=(w:number,h:number,d:number,x:number,y:number,z:number,material:THREE.Material)=>{
+      const part=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+      part.position.set(x,y,z);part.castShadow=true;part.receiveShadow=true;scene.add(part);return part;
+    };
+    const addOuterOpeningDetails=(side:'north'|'south'|'east'|'west')=>{
+      const horizontal=side==='north'||side==='south';
+      const isDoor=doorSide===side;
+      const isWindow=!isDoor&&windowSide===side;
+      if(!isDoor&&!isWindow)return;
+      const span=horizontal?roomWidth:roomDepth;
+      const width=Math.min(isDoor?doorWidth:windowWidth,span*.7);
+      const center=-span/2+(isDoor?doorOffset:windowOffset)*span;
+      const wall=horizontal?side==='north'?-roomDepth/2:roomDepth/2:side==='west'?-roomWidth/2:roomWidth/2;
+      const zPlane=horizontal?wall:0,xPlane=horizontal?0:wall;
+      const depth=horizontal?.055:.055;
+      const put=(w:number,h:number,d:number,x:number,y:number,z:number,mat:THREE.Material)=>openingBox(w,h,d,x,y,z,mat);
+      const frameWidth=.075;
+      if(isDoor){
+        const doorHeight=2.08;
+        const panelWidth=Math.max(.25,width-.1);
+        const offsetX=horizontal?center:wall,offsetZ=horizontal?wall:center;
+        const jambOffset=width/2-frameWidth/2;
+        for(const sign of [-1,1]){
+          if(horizontal)put(frameWidth,doorHeight+.06,depth,center+sign*jambOffset,doorHeight/2,zPlane,frameMat);
+          else put(depth,doorHeight+.06,frameWidth,xPlane,doorHeight/2,center+sign*jambOffset,frameMat);
+        }
+        if(horizontal)put(width,frameWidth,depth,center,doorHeight+frameWidth/2,zPlane,frameMat);
+        else put(depth,frameWidth,width,xPlane,doorHeight+frameWidth/2,center,frameMat);
+        const leaf=put(horizontal?panelWidth:depth,doorHeight,horizontal?depth:panelWidth,offsetX,doorHeight/2,offsetZ,doorMat);
+        leaf.material=doorMat;
+        // Recessed door panel and a small metallic lever handle.
+        if(horizontal){
+          put(panelWidth*.72,doorHeight*.7,.018,center,doorHeight*.52,zPlane+(side==='north'?.04:-.04),new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.65}));
+          const knobX=center+panelWidth*.36*(side==='north'?-1:1);
+          const knob= new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(knobX,1.02,zPlane+(side==='north'?.09:-.09));scene.add(knob);
+        }else{
+          put(.018,doorHeight*.7,panelWidth*.72,xPlane+(side==='west'?.04:-.04),doorHeight*.52,center, new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.65}));
+          const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(xPlane+(side==='west'?.09:-.09),1.02,center+panelWidth*.36*(side==='west'?-1:1));scene.add(knob);
+        }
+      }else{
+        const sillY=1.0,topY=2.12,midY=(sillY+topY)/2,glassH=topY-sillY;
+        if(horizontal){
+          put(width,glassH,.025,center,midY,zPlane,glassMat);
+          put(width+.08,frameWidth,depth,center,sillY,zPlane,frameMat);
+          put(width+.08,frameWidth,depth,center,topY,zPlane,frameMat);
+          put(frameWidth,glassH,depth,center-width/2,midY,zPlane,frameMat);
+          put(frameWidth,glassH,depth,center+width/2,midY,zPlane,frameMat);
+          put(.045,glassH,.035,center,midY,zPlane,frameMat);
+        }else{
+          put(.025,glassH,width, xPlane,midY,center,glassMat);
+          put(depth,frameWidth,width+.08,xPlane,sillY,center,frameMat);
+          put(depth,frameWidth,width+.08,xPlane,topY,center,frameMat);
+          put(depth,glassH,frameWidth,xPlane,midY,center-width/2,frameMat);
+          put(depth,glassH,frameWidth,xPlane,midY,center+width/2,frameMat);
+          put(.035,glassH,.045,xPlane,midY,center,frameMat);
+        }
+      }
+    };
+    (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
     if (planLines.length) {
       // Convert approved normalized image segments into conceptual 3D partitions.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
