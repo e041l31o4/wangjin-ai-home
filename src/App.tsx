@@ -1615,7 +1615,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        try{const result=analyzePlanImage(image);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setNotice('家配圖與上次工作階段已從此瀏覽器恢復。');}
+        try{const result=analyzePlanImage(image);setAnalysis(result);setApprovedLineIndexes([]);setRestoredLines([]);setNotice('已恢復家配圖並重新分析；辨識線段尚未自動當成牆壁，請先確認格局。');}
         catch{setNotice('家配圖已恢復，但重新分析失敗；可重新上傳清晰圖檔。');}
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
@@ -1651,8 +1651,11 @@ export default function App() {
       try {
         const result = analyzePlanImage(image);
         setAnalysis(result);
-        setApprovedLineIndexes(result.lines.map((_, index) => index));
-        setNotice('本機分析完成：找到 ' + result.lines.length + ' 組線條候選。3D 牆體仍需下一階段校正後才會依圖生成。');
+        setApprovedLineIndexes([]);
+        setRooms([]);
+        setFurnitureItems([]);
+        setSelectedRoomId('');
+        setNotice('圖片已完成初步掃描：找到 ' + result.lines.length + ' 組線段候選。尚未確認的線段不會直接生成牆壁，請先核對原圖格局。');
       } catch {
         setNotice('圖片已載入，但線條分析失敗；請嘗試較清晰的圖片。');
       } finally { setAnalyzing(false); }
