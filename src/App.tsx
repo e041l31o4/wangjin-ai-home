@@ -1216,13 +1216,15 @@ export default function App() {
         const vanityWidth=Math.min(compact?.5:.62,w*.36);
         const vanityDepth=Math.min(compact?.38:.48,d*.27);
         const showerSide=Math.min(compact?.66:.9,w*.44,d*.44);
-        const fixturePositions=compact
-          ?[[-.28,.3],[.28,-.3],[.28,.3],[-.28,-.3]] as [number,number][]
-          :[[-.3,.28],[-.3,-.28],[.3,.28],[.3,-.28]] as [number,number][];
+        const doorSide=room.doorSide??'north';
+        const awayFromDoor:[number,number]=doorSide==='north'?[.28,.28]:doorSide==='south'?[-.28,-.28]:doorSide==='west'?[.28,-.28]:[-.28,.28];
+        const corners:[number,number][]=[awayFromDoor,[awayFromDoor[0],-awayFromDoor[1]],[-awayFromDoor[0],awayFromDoor[1]],[-awayFromDoor[0],-awayFromDoor[1]]];
+        const nearDoorSide:[number,number]=doorSide==='north'?[.28,-.28]:doorSide==='south'?[-.28,.28]:doorSide==='west'?[-.28,-.28]:[.28,.28];
+        // Place the shower in the far corner first, then the toilet, then the vanity near the entrance where possible.
         return [
-          {kind:'box',name:'馬桶',width:toiletWidth,depth:toiletDepth,height:.42,color:'#eef1f2',positions:fixturePositions},
-          {kind:'box',name:'洗手台',width:vanityWidth,depth:vanityDepth,height:.86,color:'#d9e1e4',positions:[[.3,-.3],[.3,.3],[-.3,-.3],[-.3,.3]]},
-          {kind:'box',name:'淋浴區',width:showerSide,depth:showerSide,height:.04,color:'#b9d4df',positions:[[.28,.28],[-.28,.28],[.28,-.28],[-.28,-.28]]}
+          {kind:'box',name:'淋浴區',width:showerSide,depth:showerSide,height:.04,color:'#b9d4df',positions:corners},
+          {kind:'box',name:'馬桶',width:toiletWidth,depth:toiletDepth,height:.42,color:'#eef1f2',positions:[corners[1],corners[2],corners[3],corners[0]]},
+          {kind:'box',name:'洗手台',width:vanityWidth,depth:vanityDepth,height:.86,color:'#d9e1e4',positions:[nearDoorSide,corners[1],corners[2],corners[3]]}
         ];
       }
       if(type==='study')return [{kind:'desk',name:'書桌',width:Math.min(1.2,w*.62),depth:Math.min(.62,d*.34),height:.76,color:'#a98562',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]}];
