@@ -1,3 +1,5 @@
+export type PlanWallSegment = { x1:number; y1:number; x2:number; y2:number; thickness:number; strength:number };
+
 export type PlanLine = {
   axis: 'horizontal' | 'vertical';
   position: number;
@@ -13,6 +15,7 @@ export type PlanAnalysis = {
   width: number;
   height: number;
   lines: PlanLine[];
+  wallSegments?: PlanWallSegment[];
   roomCandidates: PlanRoomCandidate[];
   openingCandidates: PlanOpeningCandidate[];
   confidence: 'low' | 'medium' | 'high';
