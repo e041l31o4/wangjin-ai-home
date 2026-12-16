@@ -917,6 +917,16 @@ export default function App() {
         if(distance<.82)warnings.push(`${room.name}｜${item.name}：靠近房門，請確認出入口淨空`);
       });
     });
+    const windowSpan=windowSide==='north'||windowSide==='south'?roomWidth:roomDepth;
+    const windowCenter=-windowSpan/2+windowOffset*windowSpan;
+    const windowHalf=Math.min(windowWidth,windowSpan*.7)/2;
+    furnitureItems.filter(item=>item.kind!=='curtain').forEach(item=>{
+      const points=furnitureCorners(item);
+      const along=windowSide==='north'||windowSide==='south'?points.map(p=>p.x):points.map(p=>p.z);
+      const across=windowSide==='north'?points.map(p=>p.z+roomDepth/2):windowSide==='south'?points.map(p=>roomDepth/2-p.z):windowSide==='west'?points.map(p=>p.x+roomWidth/2):points.map(p=>roomWidth/2-p.x);
+      const overlapsOpening=Math.min(...along)<=windowCenter+windowHalf&&Math.max(...along)>=windowCenter-windowHalf;
+      if(overlapsOpening&&Math.min(...across)<.65)warnings.push(`${item.name}：可能遮擋${windowSide==='north'?'北':windowSide==='south'?'南':windowSide==='east'?'東':'西'}側窗戶，請保留採光與窗簾空間`);
+    });
     setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊、越界、門口阻擋或狹窄通道。','通道淨寬以家具外框估算，仍請在 3D 畫面確認實際動線。']);
   };
   const smartArrangeFurniture=()=>{
@@ -935,6 +945,18 @@ export default function App() {
     };
     const inside=(item:FurnitureItem,room:RoomZone)=>furnitureCorners(item).every(p=>p.x>=room.x-room.width/2+.04&&p.x<=room.x+room.width/2-.04&&p.z>=room.z-room.depth/2+.04&&p.z<=room.z+room.depth/2-.04);
     const nearDoor=(item:FurnitureItem,room:RoomZone)=>{const side=room.doorSide??'north',offset=room.doorOffset??.5;const dx=side==='west'?room.x-room.width/2:side==='east'?room.x+room.width/2:room.x-room.width/2+room.width*offset;const dz=side==='north'?room.z-room.depth/2:side==='south'?room.z+room.depth/2:room.z-room.depth/2+room.depth*offset;return Math.hypot(item.x-dx,item.z-dz)<.78;};
+    const nearWindow=(item:FurnitureItem,room:RoomZone)=>{
+      if(item.kind==='curtain')return false;
+      const horizontal=windowSide==='north'||windowSide==='south';
+      const span=horizontal?roomWidth:roomDepth;
+      const center=-span/2+windowOffset*span,half=Math.min(windowWidth,span*.7)/2+.12;
+      const roomTouchesWindow=windowSide==='north'?room.z-room.depth/2<=-roomDepth/2+.28:windowSide==='south'?room.z+room.depth/2>=roomDepth/2-.28:windowSide==='west'?room.x-room.width/2<=-roomWidth/2+.28:room.x+room.width/2>=roomWidth/2-.28;
+      if(!roomTouchesWindow)return false;
+      const points=furnitureCorners(item);
+      const along=horizontal?points.map(p=>p.x):points.map(p=>p.z);
+      const across=windowSide==='north'?points.map(p=>p.z+roomDepth/2):windowSide==='south'?points.map(p=>roomDepth/2-p.z):windowSide==='west'?points.map(p=>p.x+roomWidth/2):points.map(p=>roomWidth/2-p.x);
+      return Math.min(...along)<=center+half&&Math.max(...along)>=center-half&&Math.min(...across)<.68;
+    };
     for(const room of rooms){
       for(const template of templates(room)){
         let accepted:FurnitureItem|null=null;
@@ -956,7 +978,7 @@ export default function App() {
         }
         for(const spot of candidates){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
-          if(!inside(candidate,room)||nearDoor(candidate,room)||placed.some(other=>furnitureOverlap(candidate,other)))continue;
+          if(!inside(candidate,room)||nearDoor(candidate,room)||nearWindow(candidate,room)||placed.some(other=>furnitureOverlap(candidate,other)))continue;
           accepted=candidate;break;
         }
         if(!accepted)continue;
