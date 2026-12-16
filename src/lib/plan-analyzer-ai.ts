@@ -186,7 +186,7 @@ export async function analyzePlanImageAI(
       y1:source.top+(wall.p1[1]/height)*source.normHeight,
       x2:source.left+(wall.p2[0]/width)*source.normWidth,
       y2:source.top+(wall.p2[1]/height)*source.normHeight,
-      thickness:wall.thickness,
+      thickness:(wall.thickness/Math.max(width,height))*Math.max(source.normWidth,source.normHeight),
       strength:length/Math.max(width,height),
     }];
   });
@@ -233,6 +233,10 @@ export async function analyzePlanImageAI(
       width: ((maxX - minX) / width) * source.normWidth,
       height: ((maxY - minY) / height) * source.normHeight,
       score: Math.min(1, room.area_px / (width * height)),
+      polygon: room.polygon.map(([x,y])=>[
+        source.left+(x/width)*source.normWidth,
+        source.top+(y/height)*source.normHeight,
+      ] as [number,number]),
     };
   });
 
