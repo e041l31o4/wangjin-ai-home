@@ -51,3 +51,15 @@
 
 .walk-pad{position:absolute;right:18px;bottom:64px;display:grid;gap:5px;justify-items:center;z-index:2}.walk-pad>div{display:flex;gap:5px}.walk-pad button{width:38px;height:38px;border:1px solid #ffffff;background:#ffffffd9;color:#34485f;border-radius:9px;font-size:18px;font-weight:700;box-shadow:0 2px 8px #25364a18;cursor:pointer;touch-action:manipulation}.walk-pad button:active{background:#dce8f4}@media(min-width:851px){.walk-pad{opacity:.72}}
 .session-status{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 8px;margin:12px 0 4px;padding:9px 10px;border:1px solid #dce8e1;border-radius:8px;background:#f5faf7}.session-status span{font-size:11px;color:#386c54;font-weight:600}.session-status span i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#58a77b;margin-right:6px}.session-status small{grid-column:1;color:#829286;font-size:9px;overflow-wrap:anywhere}.session-status button{grid-column:2;grid-row:1/3;border:1px solid #dce5df;background:#fff;color:#75877c;border-radius:6px;padding:5px 8px;font-size:10px;cursor:pointer}
+
+.room-editor{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid #e3e8ed;border-radius:12px;background:#fbfcfd}
+.room-editor>p{margin:0;color:#667583;font-size:12px;line-height:1.65}
+.room-add{border:1px solid #b7c8d2;border-radius:8px;background:#edf4f7;color:#294958;padding:9px 11px;font-weight:650;cursor:pointer}
+.room-add:disabled{opacity:.45;cursor:not-allowed}
+.room-card{display:flex;flex-direction:column;gap:9px;padding:11px;border:1px solid #e1e7eb;border-radius:9px;background:#fff}
+.room-card-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#334653}
+.room-card-head button{border:0;background:transparent;color:#a34d4d;font-size:12px;cursor:pointer}
+.room-card label{display:flex;flex-direction:column;gap:5px;color:#647381;font-size:11px}
+.room-card input{width:100%;min-width:0;border:1px solid #dce3e8;border-radius:6px;padding:7px 8px;color:#253746;background:#fff}
+.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.room-editor>small{font-size:10px;color:#83909b;line-height:1.55}
