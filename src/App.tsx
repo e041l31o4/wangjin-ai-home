@@ -87,9 +87,6 @@ async function deletePlanImage():Promise<void>{const db=await openImageDb();awai
 
 function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const [xrSupported,setXrSupported]=useState(false);
-  const [xrStatus,setXrStatus]=useState('正在檢查 VR 裝置支援…');
-  const rendererRef=useRef<THREE.WebGLRenderer|null>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
   furnitureMoveRef.current=onFurnitureMove;
@@ -104,18 +101,6 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const camera = new THREE.PerspectiveCamera(48, el.clientWidth / Math.max(el.clientHeight, 1), 0.1, 100);
     camera.position.set(roomWidth*1.0, roomWidth*.9, roomDepth*1.2);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.xr.enabled = true;
-    rendererRef.current=renderer;
-    const xrApi=(navigator as Navigator & {xr?:{isSessionSupported:(mode:string)=>Promise<boolean>;requestSession:(mode:string,options?:Record<string,unknown>)=>Promise<XRSession>}}).xr;
-    if(xrApi){
-      xrApi.isSessionSupported('immersive-vr').then(supported=>{
-        setXrSupported(supported);
-        setXrStatus(supported?'已偵測到 WebXR 頭戴裝置，可進入 VR':'目前裝置不支援沉浸式 VR');
-      }).catch(()=>{setXrSupported(false);setXrStatus('無法確認 VR 裝置支援狀態');});
-    }else{
-      setXrSupported(false);
-      setXrStatus('瀏覽器未提供 WebXR；請使用支援 WebXR 的 HTTPS 瀏覽器及頭戴裝置');
-    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(el.clientWidth, el.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -1021,25 +1006,12 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     window.addEventListener('keydown',keys);
     const resize = () => { if(!el) return; camera.aspect=el.clientWidth/Math.max(el.clientHeight,1); camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth,el.clientHeight); };
     const observer = new ResizeObserver(resize); observer.observe(el);
-    renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+    let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
-    return () => { renderer.setAnimationLoop(null); rendererRef.current=null; api.current=null; observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
   }, [view, styleMode, lightingMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
 
-  const enterVR=async()=>{
-    const renderer=rendererRef.current;
-    const xrApi=(navigator as Navigator & {xr?:{requestSession:(mode:string,options?:Record<string,unknown>)=>Promise<XRSession>}}).xr;
-    if(!renderer||!xrApi)return;
-    try{
-      const session=await xrApi.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-      await renderer.xr.setSession(session);
-      setXrStatus('VR 模式已啟動；使用頭盔轉頭觀看');
-      session.addEventListener('end',()=>setXrStatus('VR 工作階段已結束'),{once:true});
-    }catch(error){
-      setXrStatus(error instanceof Error?'VR 啟動失敗：'+error.message:'VR 啟動失敗，請確認頭盔已連線');
-    }
-  };
-  return <div className="scene-shell"><div className="scene-host" ref={host} /><div className="xr-entry"><button type="button" onClick={enterVR} disabled={!xrSupported}>進入 VR</button><span>{xrStatus}</span></div></div>;
+  return <div className="scene-host" ref={host} />;
 }
 
 export default function App() {
