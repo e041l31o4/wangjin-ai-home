@@ -43,14 +43,17 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, focusRoom, roomWidt
     const floor = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, 0.18, roomDepth), floorMat);
     floor.position.y = -0.09; floor.receiveShadow = true; scene.add(floor);
     for(const room of rooms){
-      const zone=new THREE.Mesh(new THREE.PlaneGeometry(room.width,room.depth),new THREE.MeshStandardMaterial({color:'#8eb8c9',transparent:true,opacity:.22,roughness:1,side:THREE.DoubleSide}));
-      zone.rotation.x=-Math.PI/2;zone.position.set(room.x,0.012,room.z);scene.add(zone);
+      const zoneWidth=Math.min(room.width,roomWidth),zoneDepth=Math.min(room.depth,roomDepth);
+      const zoneX=THREE.MathUtils.clamp(room.x,-roomWidth/2+zoneWidth/2,roomWidth/2-zoneWidth/2);
+      const zoneZ=THREE.MathUtils.clamp(room.z,-roomDepth/2+zoneDepth/2,roomDepth/2-zoneDepth/2);
+      const zone=new THREE.Mesh(new THREE.PlaneGeometry(zoneWidth,zoneDepth),new THREE.MeshStandardMaterial({color:'#8eb8c9',transparent:true,opacity:.22,roughness:1,side:THREE.DoubleSide}));
+      zone.rotation.x=-Math.PI/2;zone.position.set(zoneX,0.012,zoneZ);scene.add(zone);
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
       const ctx=canvas.getContext('2d');
       if(ctx){ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(8,8,496,112);ctx.strokeStyle='#5b8190';ctx.lineWidth=5;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#243b46';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(room.name.slice(0,14),256,64);}
       const texture=new THREE.CanvasTexture(canvas);
       const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
-      label.position.set(room.x,.08,room.z);label.scale.set(Math.min(room.width*.72,3.2),Math.min(room.depth*.22,.75),1);scene.add(label);
+      label.position.set(zoneX,.08,zoneZ);label.scale.set(Math.min(zoneWidth*.72,3.2),Math.min(zoneDepth*.22,.75),1);scene.add(label);
     }
 
     const addWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
