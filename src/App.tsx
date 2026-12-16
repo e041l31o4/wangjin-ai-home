@@ -357,8 +357,36 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         const fit=(v:number,limit:number,min=.18)=>Math.max(Math.min(min,limit),Math.min(v,limit));
         const place=(w:number,h:number,d:number,dx:number,dz:number,color:string)=>{
           const fw=fit(w,usableW),fd=fit(d,usableD);
-          const x=THREE.MathUtils.clamp(cx+dx,left+.12+fw/2,right-.12-fw/2);
-          const z=THREE.MathUtils.clamp(cz+dz,back+.12+fd/2,front-.12-fd/2);
+          let x=THREE.MathUtils.clamp(cx+dx,left+.12+fw/2,right-.12-fw/2);
+          let z=THREE.MathUtils.clamp(cz+dz,back+.12+fd/2,front-.12-fd/2);
+          // If this zone touches an exterior opening wall, keep its furniture clear of the opening span.
+          const openingCenter=(side:string,offset:number)=>{
+            const span=side==='north'||side==='south'?roomWidth:roomDepth;
+            return -span/2+offset*span;
+          };
+          const clearOpening=(side:'north'|'south'|'east'|'west',center:number,openingWidth:number)=>{
+            const touches=side==='north'?back<=-roomDepth/2+.2:
+              side==='south'?front>=roomDepth/2-.2:
+              side==='west'?left<=-roomWidth/2+.2:right>=roomWidth/2-.2;
+            if(!touches)return;
+            if(side==='north'||side==='south'){
+              const half=fw/2,required=openingWidth/2+half+.18;
+              if(Math.abs(x-center)<required){
+                const direction=x>=center?1:-1;
+                const shifted=THREE.MathUtils.clamp(center+direction*required,left+.12+half,right-.12-half);
+                if(Math.abs(shifted-center)>=required-.02)x=shifted;
+              }
+            }else{
+              const half=fd/2,required=openingWidth/2+half+.18;
+              if(Math.abs(z-center)<required){
+                const direction=z>=center?1:-1;
+                const shifted=THREE.MathUtils.clamp(center+direction*required,back+.12+half,front-.12-half);
+                if(Math.abs(shifted-center)>=required-.02)z=shifted;
+              }
+            }
+          };
+          clearOpening(doorSide as 'north'|'south'|'east'|'west',openingCenter(doorSide,doorOffset),doorWidth);
+          clearOpening(windowSide as 'north'|'south'|'east'|'west',openingCenter(windowSide,windowOffset),windowWidth);
           furniture(fw,h,fd,x,h/2,z,color);
         };
         const roomType=room.type??inferRoomType(room.name);
