@@ -33,6 +33,14 @@ function furnitureCorners(item:FurnitureItem){
   const angle=item.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
   return [[-item.width/2,-item.depth/2],[item.width/2,-item.depth/2],[item.width/2,item.depth/2],[-item.width/2,item.depth/2]].map(([x,z])=>({x:item.x+x*cos+z*sin,z:item.z-x*sin+z*cos}));
 }
+function clampFurnitureToFloor(item:FurnitureItem,roomWidth:number,roomDepth:number):FurnitureItem{
+  const angle=item.rotation*Math.PI/180;
+  const halfX=(Math.abs(Math.cos(angle))*item.width+Math.abs(Math.sin(angle))*item.depth)/2;
+  const halfZ=(Math.abs(Math.sin(angle))*item.width+Math.abs(Math.cos(angle))*item.depth)/2;
+  const minX=-roomWidth/2+halfX,maxX=roomWidth/2-halfX;
+  const minZ=-roomDepth/2+halfZ,maxZ=roomDepth/2-halfZ;
+  return {...item,x:minX>maxX?0:Math.max(minX,Math.min(maxX,item.x)),z:minZ>maxZ?0:Math.max(minZ,Math.min(maxZ,item.z))};
+}
 function furnitureOverlap(a:FurnitureItem,b:FurnitureItem){
   const ac=furnitureCorners(a),bc=furnitureCorners(b);
   const axes=[{x:Math.cos(a.rotation*Math.PI/180),z:-Math.sin(a.rotation*Math.PI/180)},{x:Math.sin(a.rotation*Math.PI/180),z:Math.cos(a.rotation*Math.PI/180)},{x:Math.cos(b.rotation*Math.PI/180),z:-Math.sin(b.rotation*Math.PI/180)},{x:Math.sin(b.rotation*Math.PI/180),z:Math.cos(b.rotation*Math.PI/180)}];
@@ -1110,7 +1118,7 @@ export default function App() {
     if(!selectedFurniture.length)return;
     setFurnitureItems(items=>items.map(item=>selectedFurnitureIds.includes(item.id)?{...item,x:Math.max(-roomWidth/2+item.width/2,Math.min(roomWidth/2-item.width/2,Math.round((item.x+dx)*10)/10)),z:Math.max(-roomDepth/2+item.depth/2,Math.min(roomDepth/2-item.depth/2,Math.round((item.z+dz)*10)/10))}:item));
   };
-  const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?{...item,x,z}:item));
+  const moveFurniture=(id:string,x:number,z:number)=>setFurnitureItems(items=>items.map(item=>item.id===id?clampFurnitureToFloor({...item,x,z},roomWidth,roomDepth):item));
   const addCurtainAtWindow=()=>{
     const horizontal=windowSide==='north'||windowSide==='south';
     const span=horizontal?roomWidth:roomDepth;
@@ -1408,12 +1416,12 @@ export default function App() {
             <div className="room-card-head"><label className="furniture-select"><input type="checkbox" checked={selectedFurnitureIds.includes(item.id)} onChange={e=>setSelectedFurnitureIds(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))}/> <b>家具 {index+1}</b></label><button type="button" onClick={()=>{setFurnitureItems(items=>items.filter(f=>f.id!==item.id));setSelectedFurnitureIds(ids=>ids.filter(id=>id!==item.id));}}>刪除</button></div>
             <label>名稱<input value={item.name} maxLength={20} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,name:e.target.value}:f))}/></label>
             <div className="room-grid">
-              <label>X 位置<input type="number" step=".1" value={item.x} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,x:Math.max(-roomWidth/2,Math.min(roomWidth/2,Number(e.target.value)||0))}:f))}/></label>
-              <label>Z 位置<input type="number" step=".1" value={item.z} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,z:Math.max(-roomDepth/2,Math.min(roomDepth/2,Number(e.target.value)||0))}:f))}/></label>
-              <label>寬度<input type="number" min=".2" max="8" step=".1" value={item.width} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,width:Math.max(.2,Math.min(8,Number(e.target.value)||.2))}:f))}/></label>
-              <label>深度<input type="number" min=".2" max="8" step=".1" value={item.depth} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,depth:Math.max(.2,Math.min(8,Number(e.target.value)||.2))}:f))}/></label>
+              <label>X 位置<input type="number" step=".1" value={item.x} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?clampFurnitureToFloor({...f,x:Number(e.target.value)||0},roomWidth,roomDepth):f))}/></label>
+              <label>Z 位置<input type="number" step=".1" value={item.z} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?clampFurnitureToFloor({...f,z:Number(e.target.value)||0},roomWidth,roomDepth):f))}/></label>
+              <label>寬度<input type="number" min=".2" max="8" step=".1" value={item.width} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?clampFurnitureToFloor({...f,width:Math.max(.2,Math.min(8,Number(e.target.value)||.2))},roomWidth,roomDepth):f))}/></label>
+              <label>深度<input type="number" min=".2" max="8" step=".1" value={item.depth} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?clampFurnitureToFloor({...f,depth:Math.max(.2,Math.min(8,Number(e.target.value)||.2))},roomWidth,roomDepth):f))}/></label>
               <label>高度<input type="number" min=".1" max="3" step=".05" value={item.height} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,height:Math.max(.1,Math.min(3,Number(e.target.value)||.1))}:f))}/></label>
-              <label>旋轉角度<input type="number" min="0" max="359" step="5" value={item.rotation} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,rotation:((Number(e.target.value)||0)%360+360)%360}:f))}/></label>
+              <label>旋轉角度<input type="number" min="0" max="359" step="5" value={item.rotation} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?clampFurnitureToFloor({...f,rotation:((Number(e.target.value)||0)%360+360)%360},roomWidth,roomDepth):f))}/></label>
             </div>
             <label>家具顏色<input type="color" value={item.color} onChange={e=>setFurnitureItems(items=>items.map(f=>f.id===item.id?{...f,color:e.target.value}:f))}/></label>
           </div>)}
