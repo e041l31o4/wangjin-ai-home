@@ -1005,6 +1005,16 @@ export default function App() {
         const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
         if(blocking)warnings.push(`${item.name}：前方開櫃空間受「${blocking.name}」阻擋，建議保留至少 0.65m`);
       }
+      if(item.kind==='chair'&&item.name.includes('餐椅')){
+        const table=furnitureItems.find(other=>other.kind==='dining-table'&&other.name.includes(item.name.split('｜')[1]??''));
+        if(table){
+          const dx=item.x-table.x,dz=item.z-table.z,length=Math.hypot(dx,dz)||1,nx=dx/length,nz=dz/length,clearance=.55;
+          const chairRadius=Math.abs(nx)*item.width/2+Math.abs(nz)*item.depth/2;
+          const access:FurnitureItem={...item,id:'dining-chair-access-check',x:item.x+nx*(chairRadius+clearance/2),z:item.z+nz*(chairRadius+clearance/2),width:item.width*.92,depth:clearance,rotation:Math.atan2(nx,nz)*180/Math.PI};
+          const blocking=furnitureItems.find(other=>other.id!==item.id&&other.id!==table.id&&furnitureOverlap(access,other));
+          if(blocking)warnings.push(`${item.name}：拉椅空間受「${blocking.name}」阻擋，建議餐椅後方保留約 0.55m`);
+        }
+      }
       for(let j=0;j<index;j++){
         const other=furnitureItems[j];
         if(furnitureOverlap(item,other)){warnings.push(`${item.name} 與 ${other.name}：家具範圍重疊`);continue;}
