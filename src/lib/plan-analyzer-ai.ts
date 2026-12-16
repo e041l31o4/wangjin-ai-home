@@ -169,6 +169,10 @@ export async function analyzePlanImageAI(
     minWallLen: 1.0,
     rdpRoom: 0.25,
     rdpWall: 0.25,
+    // Real estate plan drawings are not guaranteed to be orthogonal.
+    // Preserve the model's detected geometry instead of snapping or merging
+    // walls into invented Manhattan rectangles.
+    manhattan: false,
   });
 
   // Preserve every detected wall centerline in original image coordinates, including diagonal segments.
