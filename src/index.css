@@ -96,3 +96,5 @@
 .lighting-options .night-swatch{color:#e8eefa;background:linear-gradient(135deg,#263b5a,#101b2b)}
 
 .room-candidate-bulk{width:100%;border:1px solid #9bc7ba;border-radius:7px;background:#eaf5f1;color:#286a58;padding:8px 10px;font-size:11px;font-weight:650;cursor:pointer}.room-candidate-bulk:disabled{opacity:.45;cursor:not-allowed}
+
+.room-candidate>span{min-width:0;line-height:1.55;color:#526778}.room-candidate>button{white-space:nowrap}
