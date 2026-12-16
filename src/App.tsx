@@ -1636,7 +1636,7 @@ export default function App() {
       image.onload=()=>{
         if(cancelled)return;
         try{const result=analyzePlanImage(image);const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);setAnalysis(result);setApprovedLineIndexes([]);setRestoredLines([]);setRooms(autoRooms);setNotice(autoRooms.length?'已自動辨識並重建 '+autoRooms.length+' 個空間輪廓；請查看 3D 格局。':'已重新分析家配圖，但目前無法可靠辨識封閉房間輪廓。');}
-        catch{setNotice('家配圖已恢復，但重新分析失敗；可重新上傳清晰圖檔。');}
+        catch(error){console.error('WANGJIN restored floor-plan analysis failed',error);setNotice('家配圖已恢復，但分析程序發生錯誤；可重新整理後再試。');}
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1679,8 +1679,9 @@ export default function App() {
         setNotice(autoRooms.length
           ? '自動分析完成：找到 '+result.lines.length+' 組牆線候選，已依封閉輪廓自動建立 '+autoRooms.length+' 個 3D 空間區域。'
           : '已掃描 '+result.lines.length+' 組線段，但未能可靠組成房間輪廓；目前不會憑空猜測格局。');
-      } catch {
-        setNotice('圖片已載入，但線條分析失敗；請嘗試較清晰的圖片。');
+      } catch (error) {
+        console.error('WANGJIN floor-plan analysis failed', error);
+        setNotice('圖片已載入，但分析程序發生錯誤；請重新整理後再試。');
       } finally { setAnalyzing(false); }
     };
     image.onerror = () => { setAnalyzing(false); setNotice('圖片讀取失敗，請重新上傳。'); };
@@ -1747,8 +1748,8 @@ export default function App() {
           <p>{analysis.note}</p>
           <small>此為瀏覽器端影像處理，不呼叫付費 AI。候選線不等於已確認的牆體。</small>
           <div className="room-candidate-panel">
-            <b>房間輪廓建議（需人工確認）</b>
-            <small>系統依橫直牆線交會推測封閉矩形，可能把家具或尺寸線誤判為房間。</small>
+            <b>自動辨識的封閉空間候選</b>
+            <small>系統依牆體連通與封閉區域推估房間範圍；開放式格局、門洞相連、家具線條仍可能造成合併或誤判。</small>
             {analysis.roomCandidates.length>0&&<button type="button" className="room-candidate-bulk" disabled={rooms.length>=12} onClick={()=>{const boundsWidth=Math.max(.2,planBounds.right-planBounds.left),boundsHeight=Math.max(.2,planBounds.bottom-planBounds.top);const proposed=analysis.roomCandidates.map((candidate,index)=>{const width=Math.max(.8,Math.min(roomWidth*.98,candidate.width/boundsWidth*roomWidth));const depth=Math.max(.8,Math.min(roomDepth*.98,candidate.height/boundsHeight*roomDepth));const centerX=(candidate.x-planBounds.left)/boundsWidth,centerZ=(candidate.y-planBounds.top)/boundsHeight;return {id:crypto.randomUUID(),name:'辨識房間 '+(rooms.length+index+1),x:Math.max(-roomWidth/2+width/2,Math.min(roomWidth/2-width/2,(centerX-.5)*roomWidth)),z:Math.max(-roomDepth/2+depth/2,Math.min(roomDepth/2-depth/2,(centerZ-.5)*roomDepth)),width,depth}});const unique=proposed.filter((item,index)=>{const overlaps=(other:{x:number;z:number;width:number;depth:number})=>{const ix=Math.max(0,Math.min(item.x+item.width/2,other.x+other.width/2)-Math.max(item.x-item.width/2,other.x-other.width/2));const iz=Math.max(0,Math.min(item.z+item.depth/2,other.z+other.depth/2)-Math.max(item.z-item.depth/2,other.z-other.depth/2));const intersection=ix*iz;const union=item.width*item.depth+other.width*other.depth-intersection;return union>0&&intersection/union>.55};return !rooms.some(overlaps)&&!proposed.slice(0,index).some(overlaps)}).slice(0,12-rooms.length);if(!unique.length){setNotice('沒有可新增的房間候選；可能已存在相同分區，或房間數已達上限。');return}setRooms(current=>[...current,...unique]);setSelectedRoomId(unique[unique.length-1].id);setNotice('已批次加入 '+unique.length+' 個房間候選，請逐一檢查位置與尺寸。')}}>一次加入所有未重複候選（最多 12 間）</button>}
             {analysis.roomCandidates.length===0?<small>目前沒有足夠線段形成封閉房間輪廓；可手動新增房間分區。</small>:analysis.roomCandidates.map((candidate,index)=><div className="room-candidate" key={index}>
               <span>候選 {index+1} · 約 {(candidate.width/Math.max(.2,planBounds.right-planBounds.left)*roomWidth).toFixed(2)} × {(candidate.height/Math.max(.2,planBounds.bottom-planBounds.top)*roomDepth).toFixed(2)} m · 圖面比例 {Math.round(candidate.width*100)}% × {Math.round(candidate.height*100)}% · 輪廓分數 {Math.round(candidate.score*100)}%{candidate.adjacentTo?.length?' · 相鄰候選：'+candidate.adjacentTo.map(i=>i+1).join('、'):' · 未偵測到共邊候選'}</span>
