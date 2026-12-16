@@ -82,3 +82,5 @@
 
 
 .wall-line-tuning{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:7px;width:100%;padding:8px 9px;background:#f5f8fa;border:1px solid #e3e9ee;border-radius:7px}.wall-line-tuning>div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:8px;color:#637382;font-size:10px}.wall-line-tuning input[type=range]{width:100%;min-width:0;accent-color:#315e78;margin:0}.line-item{flex-wrap:wrap;align-items:center}.line-item .wall-line-tuning{flex-basis:100%}
+
+.plan-lines{pointer-events:auto;touch-action:none;overflow:visible}.plan-lines line{pointer-events:stroke;cursor:grab;stroke-dasharray:none;stroke-width:5}.plan-lines line:active{cursor:grabbing}
