@@ -1051,7 +1051,7 @@ export default function App() {
     const templates=(room:RoomZone):{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string;positions:[number,number][]}[]=>{
       const w=Math.max(.5,room.width),d=Math.max(.5,room.depth),type=room.type??inferRoomType(room.name);
       if(type==='bedroom')return [{kind:'bed',name:'雙人床',width:Math.min(1.8,w*.62),depth:Math.min(2,d*.58),height:.42,color:'#d7c2aa',positions:[[0,-.12],[0,.12],[-.12,0],[.12,0]]},{kind:'wardrobe',name:'衣櫃',width:Math.min(1.5,w*.72),depth:.58,height:2.05,color:'#c5ad91',positions:[[0,-.38],[0,.38],[-.35,0],[.35,0]]}];
-      if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]}];
+      if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]},{kind:'box',name:'茶几',width:Math.min(1.05,w*.36),depth:Math.min(.58,d*.2),height:.42,color:'#b99b7c',positions:[[0,0],[0,.12],[0,-.12]]}];
       if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
       if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]}];
       if(type==='bathroom')return [{kind:'box',name:'衛浴設備示意',width:Math.min(.85,w*.38),depth:Math.min(.75,d*.35),height:.7,color:'#d9e1e4',positions:[[-.28,-.25],[.28,-.25],[-.28,.25],[.28,.25]]}];
@@ -1076,6 +1076,17 @@ export default function App() {
       for(const template of templates(room)){
         let accepted:FurnitureItem|null=null;
         const candidates:{x:number;z:number;rotation:number}[]=[];
+        if(template.name==='茶几'){
+          const sofa=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜三人沙發');
+          const tv=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜電視櫃');
+          if(sofa&&tv){
+            const dx=tv.x-sofa.x,dz=tv.z-sofa.z,length=Math.hypot(dx,dz)||1,ux=dx/length,uz=dz/length;
+            const sofaHalf=sofa.rotation===90?sofa.width/2:sofa.depth/2;
+            const coffeeHalf=sofa.rotation===90?template.width/2:template.depth/2;
+            const distance=sofaHalf+coffeeHalf+.38;
+            candidates.push({x:sofa.x+ux*distance,z:sofa.z+uz*distance,rotation:sofa.rotation});
+          }
+        }
         if(template.kind==='tv-cabinet'){
           const sofa=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜三人沙發');
           if(sofa){
@@ -1107,6 +1118,11 @@ export default function App() {
         }
         if(!accepted)continue;
         placed.push(accepted);
+        if(template.kind==='desk'){
+          const rotated=accepted.rotation===90;
+          const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜書桌椅',kind:'chair',x:accepted.x+(rotated?.72:0),z:accepted.z+(rotated?0:.72),width:.48,depth:.5,height:.88,rotation:accepted.rotation,color:'#8b7764'};
+          if(canPlace(chair,room))placed.push(chair);
+        }
         if(template.kind==='dining-table'){
           const chairGap=.48;const chairSpots=[[accepted.x-accepted.width/2-chairGap,accepted.z,90],[accepted.x+accepted.width/2+chairGap,accepted.z,90],[accepted.x,accepted.z-accepted.depth/2-chairGap,0],[accepted.x,accepted.z+accepted.depth/2+chairGap,0]];
           for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
