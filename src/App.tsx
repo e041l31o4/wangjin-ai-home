@@ -61,6 +61,21 @@ function furnitureOverlap(a:FurnitureItem,b:FurnitureItem){
   const axes=[{x:Math.cos(a.rotation*Math.PI/180),z:-Math.sin(a.rotation*Math.PI/180)},{x:Math.sin(a.rotation*Math.PI/180),z:Math.cos(a.rotation*Math.PI/180)},{x:Math.cos(b.rotation*Math.PI/180),z:-Math.sin(b.rotation*Math.PI/180)},{x:Math.sin(b.rotation*Math.PI/180),z:Math.cos(b.rotation*Math.PI/180)}];
   return axes.every(axis=>{const ap=ac.map(p=>p.x*axis.x+p.z*axis.z),bp=bc.map(p=>p.x*axis.x+p.z*axis.z);return Math.min(...ap)<=Math.max(...bp)+.025&&Math.min(...bp)<=Math.max(...ap)+.025;});
 }
+function furnitureDistance(a:FurnitureItem,b:FurnitureItem){
+  if(furnitureOverlap(a,b))return 0;
+  const ac=furnitureCorners(a),bc=furnitureCorners(b);
+  const pointToSegment=(p:{x:number;z:number},v:{x:number;z:number},w:{x:number;z:number})=>{
+    const dx=w.x-v.x,dz=w.z-v.z,length=dx*dx+dz*dz;
+    const t=length?Math.max(0,Math.min(1,((p.x-v.x)*dx+(p.z-v.z)*dz)/length)):0;
+    return Math.hypot(p.x-(v.x+t*dx),p.z-(v.z+t*dz));
+  };
+  let minimum=Infinity;
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const a1=ac[i],a2=ac[(i+1)%4],b1=bc[j],b2=bc[(j+1)%4];
+    minimum=Math.min(minimum,pointToSegment(a1,b1,b2),pointToSegment(a2,b1,b2),pointToSegment(b1,a1,a2),pointToSegment(b2,a1,a2));
+  }
+  return minimum;
+}
 const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
 
 const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
@@ -1037,8 +1052,11 @@ export default function App() {
         const access:FurnitureItem={...item,id:'fridge-access-check',x:item.x+Math.sin(item.rotation*Math.PI/180)*(item.depth/2+.42),z:item.z+Math.cos(item.rotation*Math.PI/180)*(item.depth/2+.42),width:item.width*.9,depth:.84,rotation:item.rotation};
         const blocking=furnitureItems.find(other=>other.id!==item.id&&other.kind!=='kitchen-counter'&&furnitureOverlap(access,other));
         if(blocking)warnings.push(`${item.name}：冰箱前方開門及取物空間受「${blocking.name}」阻擋，建議保留約 0.84m`);
-        const counter=furnitureItems.find(other=>other.kind==='kitchen-counter'&&other.name.includes(item.name.split('｜')[1]??''));
-        if(counter){const gap=Math.hypot(item.x-counter.x,item.z-counter.z)-Math.hypot(item.width,item.depth)/2-Math.hypot(counter.width,counter.depth)/2;if(gap>1.8)warnings.push(`${item.name} 與廚具檯面距離偏遠，備料及取物動線可能不順`);}
+        const counters=furnitureItems.filter(other=>other.kind==='kitchen-counter');
+        const roomName=item.name.split('｜')[1];
+        const roomPrefix=roomName?`智慧配置｜${roomName}｜`:'';
+        const counter=(roomPrefix?counters.find(other=>other.name.startsWith(roomPrefix)):undefined)??counters.sort((a,b)=>furnitureDistance(item,a)-furnitureDistance(item,b))[0];
+        if(counter){const gap=furnitureDistance(item,counter);if(gap>1.8)warnings.push(`${item.name} 與廚具檯面距離偏遠（約 ${gap.toFixed(2)}m），備料及取物動線可能不順`);}
       }
       if(item.kind==='sofa'){
         const tv=furnitureItems.find(other=>other.kind==='tv-cabinet'&&other.name.includes(item.name.split('｜')[1]??''));
