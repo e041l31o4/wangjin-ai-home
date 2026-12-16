@@ -79,6 +79,30 @@ function furnitureDistance(a:FurnitureItem,b:FurnitureItem){
 }
 const DEFAULT_PLAN_BOUNDS:PlanBounds={left:0,right:1,top:0,bottom:1};
 
+function derivePlanBounds(analysis:PlanAnalysis):PlanBounds{
+  const xs:number[]=[],ys:number[]=[];
+  for(const line of analysis.lines){
+    if(line.axis==='horizontal'){
+      xs.push(line.start,line.end);ys.push(line.position);
+    }else{
+      xs.push(line.position);ys.push(line.start,line.end);
+    }
+  }
+  for(const room of analysis.roomCandidates){
+    xs.push(room.x-room.width/2,room.x+room.width/2);
+    ys.push(room.y-room.height/2,room.y+room.height/2);
+  }
+  if(xs.length<2||ys.length<2)return DEFAULT_PLAN_BOUNDS;
+  const minX=Math.max(0,Math.min(...xs)),maxX=Math.min(1,Math.max(...xs));
+  const minY=Math.max(0,Math.min(...ys)),maxY=Math.min(1,Math.max(...ys));
+  if(maxX-minX<.12||maxY-minY<.12)return DEFAULT_PLAN_BOUNDS;
+  const padX=(maxX-minX)*.012,padY=(maxY-minY)*.012;
+  return {
+    left:Math.max(0,minX-padX),right:Math.min(1,maxX+padX),
+    top:Math.max(0,minY-padY),bottom:Math.min(1,maxY+padY),
+  };
+}
+
 function buildAutomaticRooms(analysis:PlanAnalysis,roomWidth:number,roomDepth:number,bounds:PlanBounds):RoomZone[]{
   const spanX=Math.max(.2,bounds.right-bounds.left),spanZ=Math.max(.2,bounds.bottom-bounds.top);
   const candidates=analysis.roomCandidates
@@ -1634,7 +1658,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const nextDepth=Math.max(2,Math.min(40,10*image.naturalHeight/image.naturalWidth));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds({left:0,right:1,top:0,bottom:1});setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
+        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const bounds=derivePlanBounds(result);const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1668,8 +1692,9 @@ export default function App() {
     image.onload = async () => {
       try {
         const result = await analyzePlanImageAI(image,setNotice);
-        const nextDepth=Math.max(2,Math.min(40,10*image.naturalHeight/image.naturalWidth));
-        setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds({left:0,right:1,top:0,bottom:1});
+        const bounds=derivePlanBounds(result);
+        const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));
+        setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);
         setAnalysis(result);
         setApprovedLineIndexes(result.lines.map((_,index)=>index));
         setRooms([]);
