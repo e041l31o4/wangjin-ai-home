@@ -8,7 +8,13 @@ let sessionPromise: Promise<import('onnxruntime-web').InferenceSession> | null =
 
 async function getSession() {
   const ort = await import('onnxruntime-web');
-  ort.env.wasm.wasmPaths = new URL('ort/', document.baseURI).href;
+  const ortBase = new URL('ort/', document.baseURI);
+  // Explicitly pin both runtime module and binary. A prefix alone can resolve
+  // relative to a hashed Vite chunk on static hosting and produce a silent 404.
+  ort.env.wasm.wasmPaths = {
+    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', ortBase).href,
+    wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', ortBase).href,
+  };
   ort.env.wasm.numThreads = 1;
   if (!sessionPromise) {
     sessionPromise = ort.InferenceSession.create(MODEL_URL, {
