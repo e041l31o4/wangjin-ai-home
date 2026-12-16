@@ -433,11 +433,16 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
         };
         if(kind==='bed'){
-          // Layered mattress, pillows, headboard and short feet; details are positioned relative to the bed base.
+          // Layered mattress, duvet, folded throw, pillows, upholstered headboard and short feet.
           addDetail(w*.96,.075,d*.88,0,h*.48,0,'#f4eee5');
+          addDetail(w*.92,.045,d*.57,0,h*.57,d*.12,'#e5d9c9');
+          addDetail(w*.92,.035,d*.22,0,h*.61,d*.36,'#b99b7b');
           addDetail(w*.34,.105,d*.19,-w*.25,h*.64,-d*.29,'#ffffff');
           addDetail(w*.34,.105,d*.19,w*.25,h*.64,-d*.29,'#ffffff');
+          // Subtle duvet channels and folded edge add depth without changing the bed footprint.
+          for(const x of [-w*.28,0,w*.28])addDetail(.012,.008,d*.43,x,h*.598,d*.08,'#c9b9a6');
           addDetail(w*.98,h*.72,.095,0,h*.42,-d*.455,'#8b6b50');
+          addDetail(w*.78,h*.24,.018,0,h*.61,-d*.405,'#b99a7c');
           for(const x of [-w*.42,w*.42])for(const z of [-d*.4,d*.4])addDetail(.075,.12,.075,x,-h*.43,z,'#654b38');
           addDetail(w*.9,.035,.045,0,-h*.36,d*.455,'#6f523d');
         }else if(kind==='sofa'){
@@ -456,6 +461,11 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         }else if(kind==='chair'){
           addDetail(w*.9,.08,d*.88,0,-h*.08,d*.02,'#b99a78');
           addDetail(w*.9,h*.58,.09,0,h*.23,-d*.42,'#765f4d');
+          // Side rails and arm caps make the chair silhouette read clearly from above and at eye level.
+          addDetail(.075,h*.42,d*.72,-w*.42,h*.02,0,'#765f4d');
+          addDetail(.075,h*.42,d*.72,w*.42,h*.02,0,'#765f4d');
+          addDetail(.1,.045,d*.72,-w*.42,h*.25,0,'#9b8068');
+          addDetail(.1,.045,d*.72,w*.42,h*.25,0,'#9b8068');
           for(const x of [-w*.36,w*.36])for(const z of [-d*.34,d*.34])addDetail(.045,h*.38,.045,x,-h*.3,z,'#765b43');
         }else if(kind==='wardrobe'){
           addDetail(w*.94,h*.82,.035,0,0,d*.51,'#dfd0bd');
