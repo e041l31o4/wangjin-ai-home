@@ -28,6 +28,16 @@ const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:numbe
   {kind:'box',name:'自訂方塊',width:1.2,depth:.7,height:.75,color:'#b8a18a'}
 ];
 type PlanBounds = {left:number;right:number;top:number;bottom:number};
+
+function furnitureCorners(item:FurnitureItem){
+  const angle=item.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+  return [[-item.width/2,-item.depth/2],[item.width/2,-item.depth/2],[item.width/2,item.depth/2],[-item.width/2,item.depth/2]].map(([x,z])=>({x:item.x+x*cos+z*sin,z:item.z-x*sin+z*cos}));
+}
+function furnitureOverlap(a:FurnitureItem,b:FurnitureItem){
+  const ac=furnitureCorners(a),bc=furnitureCorners(b);
+  const axes=[{x:Math.cos(a.rotation*Math.PI/180),z:-Math.sin(a.rotation*Math.PI/180)},{x:Math.sin(a.rotation*Math.PI/180),z:Math.cos(a.rotation*Math.PI/180)},{x:Math.cos(b.rotation*Math.PI/180),z:-Math.sin(b.rotation*Math.PI/180)},{x:Math.sin(b.rotation*Math.PI/180),z:Math.cos(b.rotation*Math.PI/180)}];
+  return axes.every(axis=>{const ap=ac.map(p=>p.x*axis.x+p.z*axis.z),bp=bc.map(p=>p.x*axis.x+p.z*axis.z);return Math.min(...ap)<=Math.max(...bp)+.025&&Math.min(...bp)<=Math.max(...ap)+.025;});
+}
 const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
 
 const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
@@ -880,8 +890,20 @@ export default function App() {
   const [calibrationKnownLength,setCalibrationKnownLength]=useState(3);
   const [rooms,setRooms]=useState<RoomZone[]>([]);
   const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
+  const [layoutWarnings,setLayoutWarnings]=useState<string[]>([]);
   const [selectedFurnitureIds,setSelectedFurnitureIds]=useState<string[]>([]);
   const selectedFurniture=furnitureItems.filter(item=>selectedFurnitureIds.includes(item.id));
+  const inspectFurnitureLayout=()=>{
+    const warnings:string[]=[];
+    furnitureItems.forEach((item,index)=>{
+      const corners=furnitureCorners(item);
+      const fitsRoom=rooms.length?rooms.some(room=>corners.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)):corners.every(p=>p.x>=-roomWidth/2-.02&&p.x<=roomWidth/2+.02&&p.z>=-roomDepth/2-.02&&p.z<=roomDepth/2+.02);
+      if(!fitsRoom)warnings.push(`${item.name}：超出房間範圍或未完整落在任何已設定房間內`);
+      for(let j=0;j<index;j++)if(furnitureOverlap(item,furnitureItems[j]))warnings.push(`${item.name} 與 ${furnitureItems[j].name}：家具範圍重疊`);
+    });
+    setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊或超出房間範圍。']);
+  };
+
   const duplicateSelectedFurniture=()=>{
     const roomLeft=-roomWidth/2,roomRight=roomWidth/2,roomBack=-roomDepth/2,roomFront=roomDepth/2;
     const copies=selectedFurniture.slice(0,60-furnitureItems.length).map((item,index)=>({...item,id:crypto.randomUUID(),name:`${item.name} 複本`,x:Math.max(roomLeft+item.width/2,Math.min(roomRight-item.width/2,item.x+.35+(index%3)*.12)),z:Math.max(roomBack+item.depth/2,Math.min(roomFront-item.depth/2,item.z+.35))}));
@@ -1173,6 +1195,9 @@ export default function App() {
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
           </div>
           <div className="furniture-bulk-tools">
+            <div className="furniture-add-row"><button type="button" className="room-add" onClick={inspectFurnitureLayout}>檢查家具配置與動線</button></div>
+            {layoutWarnings.length>0&&<div className="layout-report" role="status"><b>配置檢查結果</b><ul>{layoutWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul><small>以家具旋轉後的矩形占地進行幾何檢查；不等同建築法規或實際施工尺寸驗證。</small></div>}
+
             <div className="room-card-head"><b>多選操作</b><small>已選 {selectedFurnitureIds.length} 件</small></div>
             <div className="furniture-add-row">
               <button type="button" disabled={!selectedFurniture.length||furnitureItems.length>=60} onClick={duplicateSelectedFurniture}>複製所選</button>
