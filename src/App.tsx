@@ -414,7 +414,7 @@ export default function App() {
         </div>
         <div className="section-title">05 / 房間分區</div>
         <div className="room-editor">
-          <p>新增房間區域，設定名稱與中心位置、長寬。分區會以半透明色塊標示在 3D 地板上；尺寸為手動概念配置。</p>
+          <p>新增房間區域，設定名稱與中心位置、長寬。分區會以半透明色塊標示，並依房間邊界生成概念隔間牆；尺寸為手動概念配置。</p>
           <button type="button" className="room-add" disabled={rooms.length>=12} onClick={()=>setRooms(current=>{const room={id:crypto.randomUUID(),name:'新房間',x:0,z:0,width:Math.min(3,roomWidth),depth:Math.min(3,roomDepth)};setSelectedRoomId(room.id);return [...current,room];})}>＋ 新增房間區域</button>
           {rooms.map((room,index)=><div className="room-card" key={room.id}>
             <div className="room-card-head"><b>房間 {index+1}</b><div><button type="button" onClick={()=>setSelectedRoomId(room.id)}>定位／進入</button><button type="button" onClick={()=>{setRooms(current=>current.filter(r=>r.id!==room.id));if(selectedRoomId===room.id)setSelectedRoomId('');}}>刪除</button></div></div>
@@ -426,7 +426,7 @@ export default function App() {
               <label>深度（m）<input type="number" min=".5" max={roomDepth} step=".1" value={room.depth} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,depth:Math.min(roomDepth,Math.max(.5,Number(e.target.value)||.5))}:r))}/></label>
             </div>
           </div>)}
-          <small>點「定位／進入」可將立體視角聚焦到該房間；切換室內漫遊時也會從該房間附近開始。分區不會自動形成隔間牆。</small>
+          <small>點「定位／進入」可聚焦該房間，室內漫遊也會從該區域開始。隔間牆為概念實牆，目前尚未自動開門。</small>
         </div>
         <div className="section-title">06 / 視覺風格</div>
         <div className="style-options">
