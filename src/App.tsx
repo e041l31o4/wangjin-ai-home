@@ -917,21 +917,24 @@ export default function App() {
         if(distance<.82)warnings.push(`${room.name}｜${item.name}：靠近房門，請確認出入口淨空`);
       });
     });
-    const windowSpan=windowSide==='north'||windowSide==='south'?roomWidth:roomDepth;
-    const windowCenter=-windowSpan/2+windowOffset*windowSpan;
-    const windowHalf=Math.min(windowWidth,windowSpan*.7)/2;
-    const windowDirection=windowSide==='north'?'北':windowSide==='south'?'南':windowSide==='east'?'東':'西';
     rooms.forEach(room=>{
-      const touchesWindowWall=windowSide==='north'?room.z-room.depth/2<=-roomDepth/2+.28:windowSide==='south'?room.z+room.depth/2>=roomDepth/2-.28:windowSide==='west'?room.x-room.width/2<=-roomWidth/2+.28:room.x+room.width/2>=roomWidth/2-.28;
-      if(!touchesWindowWall)return;
+      const touches=(side:'north'|'south'|'east'|'west')=>side==='north'?room.z-room.depth/2<=-roomDepth/2+.28:side==='south'?room.z+room.depth/2>=roomDepth/2-.28:side==='west'?room.x-room.width/2<=-roomWidth/2+.28:room.x+room.width/2>=roomWidth/2-.28;
+      const side=room.windowSide&&room.windowSide!=='none'?room.windowSide:(['north','south','east','west'] as const).find(candidate=>candidate===windowSide&&touches(candidate));
+      if(!side)return;
+      const horizontal=side==='north'||side==='south',span=horizontal?room.width:room.depth;
+      const offset=room.windowSide?room.windowOffset??.5:windowOffset;
+      const width=room.windowSide?room.windowWidth??1.5:windowWidth;
+      const center=(horizontal?room.x-room.width/2:room.z-room.depth/2)+offset*span;
+      const half=Math.min(width,span*.7)/2;
+      const direction=side==='north'?'北':side==='south'?'南':side==='east'?'東':'西';
       furnitureItems.filter(item=>item.kind!=='curtain').forEach(item=>{
         const points=furnitureCorners(item);
-        const belongsToRoom=points.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02);
-        if(!belongsToRoom)return;
-        const along=windowSide==='north'||windowSide==='south'?points.map(p=>p.x):points.map(p=>p.z);
-        const across=windowSide==='north'?points.map(p=>p.z+roomDepth/2):windowSide==='south'?points.map(p=>roomDepth/2-p.z):windowSide==='west'?points.map(p=>p.x+roomWidth/2):points.map(p=>roomWidth/2-p.x);
-        const overlapsOpening=Math.min(...along)<=windowCenter+windowHalf&&Math.max(...along)>=windowCenter-windowHalf;
-        if(overlapsOpening&&Math.min(...across)<.65)warnings.push(`${room.name}｜${item.name}：可能遮擋${windowDirection}側窗戶，請保留採光與窗簾空間`);
+        const belongs=points.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02);
+        if(!belongs)return;
+        const along=horizontal?points.map(p=>p.x):points.map(p=>p.z);
+        const across=side==='north'?points.map(p=>p.z-(room.z-room.depth/2)):side==='south'?points.map(p=>(room.z+room.depth/2)-p.z):side==='west'?points.map(p=>p.x-(room.x-room.width/2)):points.map(p=>(room.x+room.width/2)-p.x);
+        const overlaps=Math.min(...along)<=center+half&&Math.max(...along)>=center-half;
+        if(overlaps&&Math.min(...across)<.65)warnings.push(`${room.name}｜${item.name}：可能遮擋${direction}側窗戶，請保留採光與窗簾空間`);
       });
     });
     setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊、越界、門口阻擋或狹窄通道。','通道淨寬以家具外框估算，仍請在 3D 畫面確認實際動線。']);
