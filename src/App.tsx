@@ -246,11 +246,11 @@ export default function App() {
         <div className="section-title">03 / 門窗開口</div>
         <div className="opening-panel">
           <b>入口門</b>
-          <label>所在牆面<select value={doorSide} onChange={e=>setDoorSide(e.target.value)}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
+          <label>所在牆面<select value={doorSide} onChange={e=>setDoorSide(e.target.value)}><option value="north" disabled={windowSide==='north'}>北側</option><option value="south" disabled={windowSide==='south'}>南側</option><option value="east" disabled={windowSide==='east'}>東側</option><option value="west" disabled={windowSide==='west'}>西側</option></select></label>
           <label>沿牆位置<input type="range" min=".1" max=".9" step=".01" value={doorOffset} onChange={e=>setDoorOffset(Number(e.target.value))}/><small>{Math.round(doorOffset*100)}%</small></label>
           <label>門寬（公尺）<input type="number" min=".6" max="2" step=".05" value={doorWidth} onChange={e=>setDoorWidth(Math.min(2,Math.max(.6,Number(e.target.value)||.6)))}/></label>
           <b>窗戶</b>
-          <label>所在牆面<select value={windowSide} onChange={e=>setWindowSide(e.target.value)}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
+          <label>所在牆面<select value={windowSide} onChange={e=>setWindowSide(e.target.value)}><option value="north" disabled={doorSide==='north'}>北側</option><option value="south" disabled={doorSide==='south'}>南側</option><option value="east" disabled={doorSide==='east'}>東側</option><option value="west" disabled={doorSide==='west'}>西側</option></select></label>
           <label>沿牆位置<input type="range" min=".1" max=".9" step=".01" value={windowOffset} onChange={e=>setWindowOffset(Number(e.target.value))}/><small>{Math.round(windowOffset*100)}%</small></label>
           <label>窗寬（公尺）<input type="number" min=".5" max="3" step=".05" value={windowWidth} onChange={e=>setWindowWidth(Math.min(3,Math.max(.5,Number(e.target.value)||.5)))}/></label>
           <small>目前可在四面外牆各設定一個門與一個窗；窗台高 0.9 公尺、開口上緣 2.1 公尺，均為概念預設值。</small>
