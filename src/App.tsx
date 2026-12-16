@@ -1180,13 +1180,14 @@ export default function App() {
             candidates.push({x:room.x+room.width/2-halfAcross-wallInset,z:room.z+along,rotation});
           }
         }
-        let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false;
+        let failedBounds=false,failedDoor=false,failedWindow=false,failedOverlap=false,failedAccess=false;
         for(const spot of candidates){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
           if(!inside(candidate,room)){failedBounds=true;continue;}
           if(nearDoor(candidate,room)){failedDoor=true;continue;}
           if(nearWindow(candidate,room)){failedWindow=true;continue;}
           if(placed.some(other=>furnitureOverlap(candidate,other))){failedOverlap=true;continue;}
+          if(template.kind==='wardrobe'&&!wardrobeAccessClear(candidate,placed)){failedAccess=true;continue;}
           if(template.name==='茶几'){
             const prefix='智慧配置｜'+room.name+'｜';
             const sofa=placed.find(other=>other.kind==='sofa'&&other.name.startsWith(prefix));
@@ -1196,7 +1197,7 @@ export default function App() {
           accepted=candidate;break;
         }
         if(!accepted){
-          const reason=failedOverlap?'與其他家具位置衝突':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
+          const reason=failedAccess?'衣櫃前方不足 0.65m，無法保留開櫃空間':failedOverlap?'與其他家具位置衝突或必要使用間距不足':failedDoor?'需要保留房門開啟及出入口空間':failedWindow?'會遮擋窗戶或採光':failedBounds?'房間尺寸不足，家具超出分區':'找不到合適的擺放位置';
           placementIssues.push(room.name+'｜'+template.name+'：'+reason);
           continue;
         }
