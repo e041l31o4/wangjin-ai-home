@@ -999,6 +999,12 @@ export default function App() {
       const corners=furnitureCorners(item);
       const fitsRoom=rooms.length?rooms.some(room=>corners.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02)):corners.every(p=>p.x>=-roomWidth/2-.02&&p.x<=roomWidth/2+.02&&p.z>=-roomDepth/2-.02&&p.z<=roomDepth/2+.02);
       if(!fitsRoom)warnings.push(`${item.name}：超出房間範圍或未完整落在任何已設定房間內`);
+      if(item.kind==='wardrobe'){
+        const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.65;
+        const access:FurnitureItem={...item,id:'wardrobe-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*.94,depth:clearance};
+        const blocking=furnitureItems.find(other=>other.id!==item.id&&furnitureOverlap(access,other));
+        if(blocking)warnings.push(`${item.name}：前方開櫃空間受「${blocking.name}」阻擋，建議保留至少 0.65m`);
+      }
       for(let j=0;j<index;j++){
         const other=furnitureItems[j];
         if(furnitureOverlap(item,other)){warnings.push(`${item.name} 與 ${other.name}：家具範圍重疊`);continue;}
@@ -1071,7 +1077,13 @@ export default function App() {
       const across=side==='north'?points.map(p=>p.z-(room.z-room.depth/2)):side==='south'?points.map(p=>(room.z+room.depth/2)-p.z):side==='west'?points.map(p=>p.x-(room.x-room.width/2)):points.map(p=>(room.x+room.width/2)-p.x);
       return Math.min(...along)<=center+half&&Math.max(...along)>=center-half&&Math.min(...across)<.68;
     };
-    const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other));
+    const wardrobeAccessClear=(item:FurnitureItem,others:FurnitureItem[])=>{
+      if(item.kind!=='wardrobe')return true;
+      const angle=item.rotation*Math.PI/180,nx=Math.sin(angle),nz=Math.cos(angle),clearance=.65;
+      const access:FurnitureItem={...item,id:'wardrobe-access-check',x:item.x+nx*(item.depth/2+clearance/2),z:item.z+nz*(item.depth/2+clearance/2),width:item.width*.94,depth:clearance};
+      return !others.some(other=>other.id!==item.id&&furnitureOverlap(access,other));
+    };
+    const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other))&&wardrobeAccessClear(item,placed);
     const placementIssues:string[]=[];
     for(const room of rooms){
       for(const template of templates(room)){
