@@ -68,6 +68,8 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
 
     const floorColors:Record<SurfaceMode,string>={oak:'#ffffff',light:'#ffffff',stone:'#ffffff'};
     const wallColors:Record<SurfaceMode,string>={oak:'#f0e9df',light:'#f8fafc',stone:'#dedbd4'};
+    const doorMat=new THREE.MeshStandardMaterial({color:'#9a7658',roughness:.62});
+    const metalMat=new THREE.MeshStandardMaterial({color:'#b9a477',metalness:.72,roughness:.28});
     const makeSurfaceTexture=(kind:SurfaceMode)=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
       const ctx=canvas.getContext('2d');
@@ -188,7 +190,27 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
             const hingeCoordinate=hingeAtRight?opening.right:opening.left;
             leafGroup.position.set(axis==='h'?hingeCoordinate:fixed,0,axis==='h'?fixed:hingeCoordinate);
             const swingSign=hingeAtRight?-1:1;
-            leafGroup.rotation.y=(axis==='h'?0:Math.PI/2)+swingSign*opening.angle*Math.PI/180;
+            const baseAngle=axis==='h'?0:Math.PI/2;
+            const hingeX=axis==='h'?hingeCoordinate:fixed;
+            const hingeZ=axis==='h'?fixed:hingeCoordinate;
+            const signedHalf=(hingeAtRight?-1:1)*leafWidth/2;
+            const overlapsFurniture=(angle:number)=>{
+              const theta=baseAngle+swingSign*angle*Math.PI/180;
+              const centerX=hingeX+Math.cos(theta)*signedHalf;
+              const centerZ=hingeZ-Math.sin(theta)*signedHalf;
+              const doorHalfX=(Math.abs(Math.cos(theta))*leafWidth+Math.abs(Math.sin(theta))*.045)/2;
+              const doorHalfZ=(Math.abs(Math.sin(theta))*leafWidth+Math.abs(Math.cos(theta))*.045)/2;
+              return furnitureItems.some(item=>{
+                const itemAngle=item.rotation*Math.PI/180;
+                const itemHalfX=(Math.abs(Math.cos(itemAngle))*item.width+Math.abs(Math.sin(itemAngle))*item.depth)/2;
+                const itemHalfZ=(Math.abs(Math.sin(itemAngle))*item.width+Math.abs(Math.cos(itemAngle))*item.depth)/2;
+                return Math.abs(centerX-item.x)<doorHalfX+itemHalfX+.04&&Math.abs(centerZ-item.z)<doorHalfZ+itemHalfZ+.04;
+              });
+            };
+            let safeAngle=opening.angle;
+            while(safeAngle>0&&overlapsFurniture(safeAngle))safeAngle=Math.max(0,safeAngle-5);
+            leafGroup.rotation.y=baseAngle+swingSign*safeAngle*Math.PI/180;
+            if(safeAngle<opening.angle)leafGroup.userData.collisionAdjusted=true;
             const leafPanel=new THREE.Mesh(new THREE.BoxGeometry(leafWidth,leafHeight,.045),doorMat);
             leafPanel.position.set((hingeAtRight?-1:1)*leafWidth/2,leafHeight/2,0);
             leafPanel.castShadow=true;leafPanel.receiveShadow=true;leafGroup.add(leafPanel);
@@ -291,9 +313,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     addHorizontalOpeningWall(roomDepth/2,'south');
     // Add visible architectural details to the configured outer-wall openings.
     const frameMat=new THREE.MeshStandardMaterial({color:'#f7f3ec',roughness:.58});
-    const doorMat=new THREE.MeshStandardMaterial({color:'#9a7658',roughness:.62});
     const glassMat=new THREE.MeshPhysicalMaterial({color:'#b9dce8',transparent:true,opacity:.34,roughness:.12,metalness:.08,side:THREE.DoubleSide});
-    const metalMat=new THREE.MeshStandardMaterial({color:'#b9a477',metalness:.72,roughness:.28});
     const openingBox=(w:number,h:number,d:number,x:number,y:number,z:number,material:THREE.Material)=>{
       const part=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
       part.position.set(x,y,z);part.castShadow=true;part.receiveShadow=true;scene.add(part);return part;
