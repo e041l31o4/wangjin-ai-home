@@ -813,6 +813,11 @@ export default function App() {
   const fileRef=useRef<HTMLInputElement>(null);
   const projectFileRef=useRef<HTMLInputElement>(null);
   const activeLines=useMemo(()=>analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines,[analysis,approvedLineIndexes,restoredLines]);
+  const calibrationLine=activeLines[Number(calibrationLineIndex)]??null;
+  const calibrationAxisSpan=calibrationLine?.axis==='horizontal'?planBounds.right-planBounds.left:planBounds.bottom-planBounds.top;
+  const calibrationLineOverlap=calibrationLine?Math.max(0,Math.min(calibrationLine.end,calibrationLine.axis==='horizontal'?planBounds.right:planBounds.bottom)-Math.max(calibrationLine.start,calibrationLine.axis==='horizontal'?planBounds.left:planBounds.top)):0;
+  const calibrationFraction=calibrationLine&&calibrationAxisSpan>0?calibrationLineOverlap/calibrationAxisSpan:0;
+  const calibrationEstimate=calibrationFraction>.02?calibrationKnownLength/calibrationFraction:NaN;
 
   useEffect(()=>{
     try{
@@ -1018,10 +1023,15 @@ export default function App() {
         <div className="calibration-panel">
           <p>先調整分析框排除留白，再選一段圖面上有標註實際尺寸的牆線，輸入其公尺長度，即可校正對應方向的整體比例。請選完整且確認長度的直線；辨識線段仍可能含誤差。</p>
           <div className="scale-calibration">
-            <label>已知尺寸參考牆線<select value={calibrationLineIndex} onChange={e=>setCalibrationLineIndex(e.target.value)} disabled={!activeLines.length}>{activeLines.map((line,index)=><option key={index} value={String(index)}>{index+1}. {line.axis==='horizontal'?'橫向':'縱向'}線 · 圖面長度 {((line.end-line.start)*100).toFixed(1)}%</option>)}</select></label>
+            <label>已知尺寸參考牆線<select value={calibrationLineIndex} onChange={e=>setCalibrationLineIndex(e.target.value)} disabled={!activeLines.length}>{activeLines.map((line,index)=><option key={index} value={String(index)}>{index+1}. {line.axis==='horizontal'?'橫向':'縱向'}線 · 線段長 {((line.end-line.start)*100).toFixed(1)}%</option>)}</select></label>
             <label>這段牆線實際長度（公尺）<input type="number" min="0.5" max="40" step="0.1" value={calibrationKnownLength} onChange={e=>setCalibrationKnownLength(Number(e.target.value))}/></label>
-            <button type="button" disabled={!activeLines.length||!Number.isFinite(calibrationKnownLength)||calibrationKnownLength<.5||calibrationKnownLength>40} onClick={()=>{const line=activeLines[Number(calibrationLineIndex)];if(!line){setNotice('請先選擇一段有效的參考牆線。');return}const span=line.axis==='horizontal'?planBounds.right-planBounds.left:planBounds.bottom-planBounds.top;const segment=(line.end-line.start)/Math.max(.2,span);if(!Number.isFinite(segment)||segment<.02){setNotice('參考線段太短，請選擇更完整的牆線。');return}const calibrated=calibrationKnownLength/segment;if(calibrated<2||calibrated>40){setNotice('換算後空間尺寸超出 2–40 公尺範圍，請確認參考牆線及實際長度。');return}if(line.axis==='horizontal')setRoomWidth(calibrated);else setRoomDepth(calibrated);setNotice((line.axis==='horizontal'?'已校正空間寬度為 ':'已校正空間深度為 ')+calibrated.toFixed(2)+' 公尺；請再檢查另一方向尺寸。')}}>依參考牆線校正比例</button>
-            <small>目前選取：{activeLines[Number(calibrationLineIndex)]?`${activeLines[Number(calibrationLineIndex)].axis==='horizontal'?'橫向':'縱向'}線，將校正${activeLines[Number(calibrationLineIndex)].axis==='horizontal'?'空間寬度':'空間深度'}`:'尚無已採用牆線'}。此方式只校正單一方向；另一方向需另選參考線。</small>
+            <div className="calibration-preview">
+              <span>校正方向</span><b>{calibrationLine?(calibrationLine.axis==='horizontal'?'整體空間寬度':'整體空間深度'):'尚未選取參考線'}</b>
+              <span>參考線占分析範圍</span><b>{calibrationLine&&calibrationFraction>0?(calibrationFraction*100).toFixed(1)+'%':'—'}</b>
+              <span>校正後整體尺寸估算</span><strong>{Number.isFinite(calibrationEstimate)?calibrationEstimate.toFixed(2)+' m':'請選擇有效線段'}</strong>
+            </div>
+            <button type="button" disabled={!calibrationLine||!Number.isFinite(calibrationKnownLength)||calibrationKnownLength<.5||calibrationKnownLength>40||!Number.isFinite(calibrationEstimate)||calibrationEstimate<2||calibrationEstimate>40} onClick={()=>{if(!calibrationLine||!Number.isFinite(calibrationEstimate)){setNotice('請選擇位於分析範圍內的有效參考線段。');return}if(calibrationLine.axis==='horizontal')setRoomWidth(calibrationEstimate);else setRoomDepth(calibrationEstimate);setNotice((calibrationLine.axis==='horizontal'?'已依參考線校正空間寬度為 ':'已依參考線校正空間深度為 ')+calibrationEstimate.toFixed(2)+' 公尺；房間與家具位置不會自動重排，請檢查配置。')}}>套用比例校正</button>
+            <small>請輸入圖面上該段牆線的已知實際長度。系統以線段占分析框的比例反推整體寬度或深度；線段超出分析框的部分不列入計算。此為比例估算，請再以另一方向尺寸交叉檢查。</small>
           </div>
           <label>左界 <span>{Math.round(planBounds.left*100)}%</span><input type="range" min="0" max={Math.floor((planBounds.right-.2)*100)} value={Math.round(planBounds.left*100)} onChange={e=>setPlanBounds(v=>({...v,left:Math.min(Number(e.target.value)/100,v.right-.2)}))}/></label>
           <label>右界 <span>{Math.round(planBounds.right*100)}%</span><input type="range" min={Math.ceil((planBounds.left+.2)*100)} max="100" value={Math.round(planBounds.right*100)} onChange={e=>setPlanBounds(v=>({...v,right:Math.max(Number(e.target.value)/100,v.left+.2)}))}/></label>
