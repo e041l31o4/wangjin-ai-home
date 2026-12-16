@@ -313,7 +313,14 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   }
   const roomsWithAdjacency=selectedRooms.map((room,index)=>({...room,adjacentTo:roomAdjacency[index]}));
   const strong = lines.filter(line => line.strength > 0.12).length;
-  const contrast = Math.max(...gray) - Math.min(...gray);
+  // Avoid spreading hundreds of thousands of pixels into Math.max/min arguments:
+  // that can exceed the browser's argument limit and abort analysis on normal plans.
+  let minGray=255,maxGray=0;
+  for(let i=0;i<gray.length;i++){
+    if(gray[i]<minGray)minGray=gray[i];
+    if(gray[i]>maxGray)maxGray=gray[i];
+  }
+  const contrast = maxGray - minGray;
   const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
   return {
     width, height, lines, roomCandidates:roomsWithAdjacency, openingCandidates:selectedOpenings, confidence,
