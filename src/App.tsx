@@ -1087,6 +1087,18 @@ export default function App() {
             candidates.push({x:sofa.x+ux*distance,z:sofa.z+uz*distance,rotation:sofa.rotation});
           }
         }
+        if(template.kind==='wardrobe'){
+          const bed=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜雙人床');
+          if(bed){
+            const rotated=bed.rotation===90;
+            const gap=rotated?bed.width/2+template.depth/2+.72:bed.depth/2+template.depth/2+.72;
+            if(rotated){
+              candidates.push({x:bed.x+gap,z:bed.z,rotation:90},{x:bed.x-gap,z:bed.z,rotation:90});
+            }else{
+              candidates.push({x:bed.x,z:bed.z+gap,rotation:0},{x:bed.x,z:bed.z-gap,rotation:0});
+            }
+          }
+        }
         if(template.kind==='tv-cabinet'){
           const sofa=placed.find(item=>item.name==='智慧配置｜'+room.name+'｜三人沙發');
           if(sofa){
