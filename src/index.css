@@ -28,3 +28,8 @@
 .line-item small{margin-left:auto;color:#8793a2;font-variant-numeric:tabular-nums}
 .axis-tag{display:inline-flex;align-items:center;justify-content:center;width:22px;height:19px;border-radius:5px;font-size:10px;font-weight:700}
 .axis-h{background:#e5eff8;color:#356c9a}.axis-v{background:#f8eee2;color:#a36b2e}
+
+
+.line-actions{display:flex;gap:6px;margin:8px 0}
+.line-actions button{border:1px solid #dce4eb;background:#fff;color:#536477;border-radius:6px;padding:5px 9px;font-size:10px;cursor:pointer}
+.line-actions button:hover{background:#edf3f7}
