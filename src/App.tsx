@@ -85,7 +85,9 @@ async function savePlanImage(file:File):Promise<void>{const db=await openImageDb
 async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
 async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
 
-function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
+type CameraPreset='perspective'|'front'|'side'|'top';
+
+function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; cameraPreset: CameraPreset; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
@@ -855,7 +857,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     }
 
     const target = new THREE.Vector3(focusRoom?.x ?? 0, 1, focusRoom?.z ?? 0);
-    let dragging = false, lastX = 0, lastY = 0, azimuth = Math.PI/4, elevation = .55, distance = Math.max(roomWidth,roomDepth)*1.65;
+    let dragging = false, lastX = 0, lastY = 0, azimuth = cameraPreset==='front'?0:cameraPreset==='side'?Math.PI/2:Math.PI/4, elevation = cameraPreset==='top'?1.48:.55, distance = Math.max(roomWidth,roomDepth)*1.65;
     let walkYaw = 0, walkPitch = 0;
     const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
     let movingFurniture:THREE.Mesh|null=null, furnitureOffset=new THREE.Vector3(), furnitureStart:{x:number;z:number}|null=null;
@@ -1026,7 +1028,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, lightingMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
+  }, [view, cameraPreset, styleMode, lightingMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -1035,6 +1037,7 @@ export default function App() {
   const [imageUrl,setImageUrl]=useState('');
   const [fileName,setFileName]=useState('');
   const [view,setView]=useState<ViewMode>('dollhouse');
+  const [cameraPreset,setCameraPreset]=useState<CameraPreset>('perspective');
   const [styleMode,setStyleMode]=useState<StyleMode>('basic');
   const [surfaceMode,setSurfaceMode]=useState<SurfaceMode>('oak');
   const [lightingMode,setLightingMode]=useState<LightingMode>('day');
@@ -1897,10 +1900,10 @@ export default function App() {
       <section className="viewer-column">
         <div className="viewer-toolbar">
           <div className="view-tabs"><button className={view==='dollhouse'?'selected':''} onClick={()=>setView('dollhouse')}><Box size={16}/> 立體模型</button><button className={view==='walk'?'selected':''} onClick={()=>setView('walk')}><Eye size={16}/> 室內漫遊</button></div>
-          <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
+          {view==='dollhouse'&&<div className="camera-presets" aria-label="快速切換觀看角度"><button className={cameraPreset==='perspective'?'active':''} onClick={()=>setCameraPreset('perspective')}>斜角</button><button className={cameraPreset==='front'?'active':''} onClick={()=>setCameraPreset('front')}>正面</button><button className={cameraPreset==='side'?'active':''} onClick={()=>setCameraPreset('side')}>側面</button><button className={cameraPreset==='top'?'active':''} onClick={()=>setCameraPreset('top')}>俯視</button></div>}<button className="icon-btn" title="重設視角" onClick={()=>{setView('dollhouse');setCameraPreset('perspective');}}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
+          <Scene view={view} cameraPreset={cameraPreset} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
