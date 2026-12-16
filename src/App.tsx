@@ -1208,11 +1208,21 @@ export default function App() {
       if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
       if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面（含水槽及爐台）',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]},{kind:'fridge',name:'雙門冰箱',width:Math.min(.72,w*.28),depth:Math.min(.72,d*.3),height:1.85,color:'#cbd2d5',positions:[[.32,.25],[-.32,.25],[.32,-.25],[-.32,-.25]]}];
       if(type==='bathroom'){
-        const compact=w*d<3.8||w<1.7||d<1.7;
+        const minSide=Math.min(w,d),area=w*d;
+        const compact=area<4.2||minSide<1.85;
+        // Scale fixtures progressively for compact bathrooms; retain usable proportions rather than forcing full-size objects into tiny rooms.
+        const toiletWidth=Math.min(compact?.38:.42,w*.27);
+        const toiletDepth=Math.min(compact?.62:.68,d*.34);
+        const vanityWidth=Math.min(compact?.5:.62,w*.36);
+        const vanityDepth=Math.min(compact?.38:.48,d*.27);
+        const showerSide=Math.min(compact?.66:.9,w*.44,d*.44);
+        const fixturePositions=compact
+          ?[[-.28,.3],[.28,-.3],[.28,.3],[-.28,-.3]] as [number,number][]
+          :[[-.3,.28],[-.3,-.28],[.3,.28],[.3,-.28]] as [number,number][];
         return [
-          {kind:'box',name:'馬桶',width:Math.min(.42,w*.27),depth:Math.min(.68,d*.3),height:.42,color:'#eef1f2',positions:[[-.3,.28],[-.3,-.28],[.3,.28],[.3,-.28]]},
-          {kind:'box',name:'洗手台',width:Math.min(.62,w*.36),depth:Math.min(.48,d*.25),height:.86,color:'#d9e1e4',positions:[[.3,-.3],[.3,.3],[-.3,-.3],[-.3,.3]]},
-          {kind:'box',name:'淋浴區',width:Math.min(compact?.72:.9,w*.42),depth:Math.min(compact?.72:.9,d*.42),height:.04,color:'#b9d4df',positions:[[.28,.28],[-.28,.28],[.28,-.28],[-.28,-.28]]}
+          {kind:'box',name:'馬桶',width:toiletWidth,depth:toiletDepth,height:.42,color:'#eef1f2',positions:fixturePositions},
+          {kind:'box',name:'洗手台',width:vanityWidth,depth:vanityDepth,height:.86,color:'#d9e1e4',positions:[[.3,-.3],[.3,.3],[-.3,-.3],[-.3,.3]]},
+          {kind:'box',name:'淋浴區',width:showerSide,depth:showerSide,height:.04,color:'#b9d4df',positions:[[.28,.28],[-.28,.28],[.28,-.28],[-.28,-.28]]}
         ];
       }
       if(type==='study')return [{kind:'desk',name:'書桌',width:Math.min(1.2,w*.62),depth:Math.min(.62,d*.34),height:.76,color:'#a98562',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]}];
