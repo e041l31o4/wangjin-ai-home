@@ -217,6 +217,64 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     if(!overlaps)selectedRooms.push(candidate);
     if(selectedRooms.length===12)break;
   }
+  // Detect enclosed bright floor regions inside dark wall strokes. This complements
+  // line-pair rectangles and is less sensitive to furniture/dimension lines.
+  // A tiny 3px closing bridges anti-aliased wall breaks without closing normal doorways.
+  const wall=new Uint8Array(width*height);
+  for(let i=0;i<wall.length;i++)wall[i]=gray[i]<threshold?1:0;
+  const closed=wall.slice();
+  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
+    const i=y*width+x;
+    if(wall[i]||((wall[i-1]&&wall[i+1])||(wall[i-width]&&wall[i+width])))closed[i]=1;
+  }
+  const visited=new Uint8Array(width*height);
+  const queue=new Int32Array(width*height);
+  const regionCandidates:PlanRoomCandidate[]=[];
+  for(let seed=0;seed<closed.length;seed++){
+    if(closed[seed]||visited[seed])continue;
+    let head=0,tail=0,minX=width,maxX=0,minY=height,maxY=0,touchesEdge=false;
+    visited[seed]=1;queue[tail++]=seed;
+    while(head<tail){
+      const index=queue[head++],x=index%width,y=Math.floor(index/width);
+      if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+      if(x===0||y===0||x===width-1||y===height-1)touchesEdge=true;
+      const neighbors=[index-1,index+1,index-width,index+width];
+      for(const next of neighbors){
+        if(next<0||next>=closed.length||visited[next]||closed[next])continue;
+        const nx=next%width,ny=Math.floor(next/width);
+        if(Math.abs(nx-x)+Math.abs(ny-y)!==1)continue;
+        visited[next]=1;queue[tail++]=next;
+      }
+    }
+    const rw=maxX-minX+1,rh=maxY-minY+1,area=tail;
+    if(touchesEdge||rw<width*.075||rh<height*.075||area<width*height*.012)continue;
+    const aspect=rw/rh,fill=area/(rw*rh);
+    if(aspect<.30||aspect>3.2||fill<.28)continue;
+    // Require a meaningful proportion of the bounding perimeter to be wall pixels.
+    let perimeter=0,dark=0;
+    const sample=(x:number,y:number)=>{perimeter++;if(x>=0&&x<width&&y>=0&&y<height&&closed[y*width+x])dark++;};
+    for(let x=minX;x<=maxX;x+=Math.max(1,Math.floor(rw/80))){sample(x,minY-1);sample(x,maxY+1);}
+    for(let y=minY;y<=maxY;y+=Math.max(1,Math.floor(rh/80))){sample(minX-1,y);sample(maxX+1,y);}
+    const enclosure=perimeter?dark/perimeter:0;
+    if(enclosure<.22)continue;
+    const candidate={x:(minX+maxX+1)/(2*width),y:(minY+maxY+1)/(2*height),width:rw/width,height:rh/height,score:Math.min(.3,.08+enclosure*.18+fill*.04)};
+    const duplicate=selectedRooms.some(existing=>{
+      const overlap=Math.max(0,Math.min(existing.x+existing.width/2,candidate.x+candidate.width/2)-Math.max(existing.x-existing.width/2,candidate.x-candidate.width/2))
+        *Math.max(0,Math.min(existing.y+existing.height/2,candidate.y+candidate.height/2)-Math.max(existing.y-existing.height/2,candidate.y-candidate.height/2));
+      return overlap/Math.max(.0001,Math.min(existing.width*existing.height,candidate.width*candidate.height))>.72;
+    });
+    if(!duplicate)regionCandidates.push(candidate);
+  }
+  for(const candidate of regionCandidates.sort((a,b)=>b.score*b.width*b.height-a.score*a.width*a.height)){
+    const duplicate=selectedRooms.some(existing=>{
+      const overlap=Math.max(0,Math.min(existing.x+existing.width/2,candidate.x+candidate.width/2)-Math.max(existing.x-existing.width/2,candidate.x-candidate.width/2))
+        *Math.max(0,Math.min(existing.y+existing.height/2,candidate.y+candidate.height/2)-Math.max(existing.y-existing.height/2,candidate.y-candidate.height/2));
+      return overlap/Math.max(.0001,Math.min(existing.width*existing.height,candidate.width*candidate.height))>.72;
+    });
+    if(!duplicate)selectedRooms.push(candidate);
+    if(selectedRooms.length>=12)break;
+  }
+  selectedRooms.sort((a,b)=>b.score*b.width*b.height-a.score*a.width*a.height);
   // Estimate adjacency between accepted room rectangles. This is a geometric hint,
   // not proof of a real doorway or shared structural wall.
   const roomAdjacency=selectedRooms.map(()=>[] as number[]);
@@ -234,8 +292,8 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
   return {
     width, height, lines, roomCandidates:roomsWithAdjacency, openingCandidates:selectedOpenings, confidence,
-    note: lines.length
-      ? '已找出長條深色線段候選，並標出大致起訖位置；文字、家具輪廓及尺寸線仍可能混入，請逐條確認。'
-      : '尚未找到明顯長線段。請使用清晰、正向拍攝且對比明顯的平面圖。',
+    note: roomsWithAdjacency.length
+      ? '已結合牆線與封閉區域分析，自動推估房間輪廓；開放式空間、門洞及家具遮擋仍可能影響結果。'
+      : '尚未找到可信的封閉房間區域。請使用清晰、正向且包含完整外牆的平面圖。',
   };
 }
