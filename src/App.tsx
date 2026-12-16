@@ -920,12 +920,19 @@ export default function App() {
     const windowSpan=windowSide==='north'||windowSide==='south'?roomWidth:roomDepth;
     const windowCenter=-windowSpan/2+windowOffset*windowSpan;
     const windowHalf=Math.min(windowWidth,windowSpan*.7)/2;
-    furnitureItems.filter(item=>item.kind!=='curtain').forEach(item=>{
-      const points=furnitureCorners(item);
-      const along=windowSide==='north'||windowSide==='south'?points.map(p=>p.x):points.map(p=>p.z);
-      const across=windowSide==='north'?points.map(p=>p.z+roomDepth/2):windowSide==='south'?points.map(p=>roomDepth/2-p.z):windowSide==='west'?points.map(p=>p.x+roomWidth/2):points.map(p=>roomWidth/2-p.x);
-      const overlapsOpening=Math.min(...along)<=windowCenter+windowHalf&&Math.max(...along)>=windowCenter-windowHalf;
-      if(overlapsOpening&&Math.min(...across)<.65)warnings.push(`${item.name}：可能遮擋${windowSide==='north'?'北':windowSide==='south'?'南':windowSide==='east'?'東':'西'}側窗戶，請保留採光與窗簾空間`);
+    const windowDirection=windowSide==='north'?'北':windowSide==='south'?'南':windowSide==='east'?'東':'西';
+    rooms.forEach(room=>{
+      const touchesWindowWall=windowSide==='north'?room.z-room.depth/2<=-roomDepth/2+.28:windowSide==='south'?room.z+room.depth/2>=roomDepth/2-.28:windowSide==='west'?room.x-room.width/2<=-roomWidth/2+.28:room.x+room.width/2>=roomWidth/2-.28;
+      if(!touchesWindowWall)return;
+      furnitureItems.filter(item=>item.kind!=='curtain').forEach(item=>{
+        const points=furnitureCorners(item);
+        const belongsToRoom=points.every(p=>p.x>=room.x-room.width/2-.02&&p.x<=room.x+room.width/2+.02&&p.z>=room.z-room.depth/2-.02&&p.z<=room.z+room.depth/2+.02);
+        if(!belongsToRoom)return;
+        const along=windowSide==='north'||windowSide==='south'?points.map(p=>p.x):points.map(p=>p.z);
+        const across=windowSide==='north'?points.map(p=>p.z+roomDepth/2):windowSide==='south'?points.map(p=>roomDepth/2-p.z):windowSide==='west'?points.map(p=>p.x+roomWidth/2):points.map(p=>roomWidth/2-p.x);
+        const overlapsOpening=Math.min(...along)<=windowCenter+windowHalf&&Math.max(...along)>=windowCenter-windowHalf;
+        if(overlapsOpening&&Math.min(...across)<.65)warnings.push(`${room.name}｜${item.name}：可能遮擋${windowDirection}側窗戶，請保留採光與窗簾空間`);
+      });
     });
     setLayoutWarnings(warnings.length?warnings.slice(0,30):['檢查完成：目前沒有偵測到家具重疊、越界、門口阻擋或狹窄通道。','通道淨寬以家具外框估算，仍請在 3D 畫面確認實際動線。']);
   };
