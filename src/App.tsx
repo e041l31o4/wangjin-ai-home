@@ -8,7 +8,7 @@ type StyleMode = 'basic' | 'furnished';
 type SurfaceMode = 'oak' | 'light' | 'stone';
 type LightingMode = 'day' | 'evening' | 'night';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
-type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number; doorHinge?:'left'|'right'; doorAngle?:number };
+type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number; doorHinge?:'left'|'right'; doorAngle?:number; doorSwing?:'in'|'out' };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
 type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'curtain'|'ceiling-light'|'plant'|'tv-screen'|'box';
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
@@ -151,7 +151,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const wallH = 3.1, thick = 0.16;
     // Room rectangles create conceptual interior partitions; outer-edge segments are omitted.
     const partitionKeys=new Set<string>();
-    const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number,doorConfigs:{center:number;hinge:'left'|'right';angle:number}[]=[] )=>{
+    const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number,doorConfigs:{center:number;hinge:'left'|'right';angle:number;swing:'in'|'out';side:'north'|'south'|'east'|'west'}[]=[] )=>{
       const rounded=(value:number)=>Math.round(value*100)/100;
       const key=[axis,rounded(fixed),rounded(start),rounded(end)].join(':');
       if(partitionKeys.has(key)||end-start<.35)return;
@@ -189,11 +189,16 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
             const hingeAtRight=opening.hinge==='right';
             const hingeCoordinate=hingeAtRight?opening.right:opening.left;
             leafGroup.position.set(axis==='h'?hingeCoordinate:fixed,0,axis==='h'?fixed:hingeCoordinate);
-            const swingSign=hingeAtRight?-1:1;
             const baseAngle=axis==='h'?0:Math.PI/2;
             const hingeX=axis==='h'?hingeCoordinate:fixed;
             const hingeZ=axis==='h'?fixed:hingeCoordinate;
             const signedHalf=(hingeAtRight?-1:1)*leafWidth/2;
+            const inwardNormal=opening.side==='north'?{x:0,z:1}:opening.side==='south'?{x:0,z:-1}:opening.side==='west'?{x:1,z:0}:{x:-1,z:0};
+            const positiveTipX=Math.cos(baseAngle+.08)*(hingeAtRight?-1:1);
+            const positiveTipZ=-Math.sin(baseAngle+.08)*(hingeAtRight?-1:1);
+            const positiveDot=positiveTipX*inwardNormal.x+positiveTipZ*inwardNormal.z;
+            const inwardSign=positiveDot>=0?1:-1;
+            const swingSign=(opening.swing==='out'?-1:1)*inwardSign;
             const overlapsFurniture=(angle:number)=>{
               const theta=baseAngle+swingSign*angle*Math.PI/180;
               const centerX=hingeX+Math.cos(theta)*signedHalf;
@@ -237,13 +242,13 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       }
       addSegment(cursor,end);
     };
-    type PartitionRequest={axis:'h'|'v';fixed:number;start:number;end:number;doorConfigs:{center:number;hinge:'left'|'right';angle:number}[]};
+    type PartitionRequest={axis:'h'|'v';fixed:number;start:number;end:number;doorConfigs:{center:number;hinge:'left'|'right';angle:number;swing:'in'|'out';side:'north'|'south'|'east'|'west'}[]};
     const partitionRequests:PartitionRequest[]=[];
     const requestPartition=(axis:'h'|'v',fixed:number,start:number,end:number,room:RoomZone,side:'north'|'south'|'east'|'west')=>{
       if(end-start<.35)return;
       const hasDoor=room.doorSide===side;
       const offset=THREE.MathUtils.clamp(room.doorOffset??.5,.15,.85);
-      partitionRequests.push({axis,fixed,start,end,doorConfigs:hasDoor?[{center:start+(end-start)*offset,hinge:room.doorHinge==='right'?'right':'left',angle:Number.isFinite(room.doorAngle)?THREE.MathUtils.clamp(room.doorAngle!,0,110):70}]:[]});
+      partitionRequests.push({axis,fixed,start,end,doorConfigs:hasDoor?[{center:start+(end-start)*offset,hinge:room.doorHinge==='right'?'right':'left',angle:Number.isFinite(room.doorAngle)?THREE.MathUtils.clamp(room.doorAngle!,0,110):70,swing:room.doorSwing==='out'?'out':'in',side}]:[]});
     };
     for(const room of rooms){
       const w=Math.min(room.width,roomWidth),d=Math.min(room.depth,roomDepth);
@@ -933,7 +938,7 @@ export default function App() {
           if(['day','evening','night'].includes(data.lightingMode))setLightingMode(data.lightingMode);
           if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
           setCeiling(Boolean(data.ceiling));
-          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12).map((r:RoomZone)=>({...r,type:r.type&&['living','bedroom','dining','kitchen','bathroom','study','other'].includes(r.type)?r.type:inferRoomType(r.name),doorHinge:r.doorHinge==='right'?'right':'left',doorAngle:Number.isFinite(r.doorAngle)?Math.max(0,Math.min(110,r.doorAngle!)):70,doorOffset:Number.isFinite(r.doorOffset)?Math.max(.15,Math.min(.85,r.doorOffset!)):.5})));
+          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12).map((r:RoomZone)=>({...r,type:r.type&&['living','bedroom','dining','kitchen','bathroom','study','other'].includes(r.type)?r.type:inferRoomType(r.name),doorHinge:r.doorHinge==='right'?'right':'left',doorSwing:r.doorSwing==='out'?'out':'in',doorAngle:Number.isFinite(r.doorAngle)?Math.max(0,Math.min(110,r.doorAngle!)):70,doorOffset:Number.isFinite(r.doorOffset)?Math.max(.15,Math.min(.85,r.doorOffset!)):.5})));
           if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60).map((f:FurnitureItem)=>({...f,kind:f.kind&&FURNITURE_CATALOG.some(p=>p.kind===f.kind)?f.kind:'box'})));
           if(Array.isArray(data.lines))setRestoredLines(data.lines.filter((v:PlanLine)=>v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end));
           if(['north','south','east','west'].includes(data.doorSide))setDoorSide(data.doorSide);
@@ -1206,6 +1211,7 @@ export default function App() {
             <label>房間類型<select value={room.type??inferRoomType(room.name)} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,type:e.target.value as RoomType}:r))}><option value="living">客廳／起居</option><option value="bedroom">臥室</option><option value="dining">餐廳</option><option value="kitchen">廚房</option><option value="bathroom">衛浴</option><option value="study">書房／工作區</option><option value="other">其他空間</option></select></label>
             <label>房門所在邊<select value={room.doorSide??'north'} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorSide:e.target.value as RoomZone['doorSide']}:r))}><option value="north">北側</option><option value="south">南側</option><option value="east">東側</option><option value="west">西側</option></select></label>
             <label>房門沿牆位置<input type="range" min=".15" max=".85" step=".01" value={room.doorOffset??.5} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorOffset:Number(e.target.value)}:r))}/><small>{Math.round((room.doorOffset??.5)*100)}%</small></label>
+            <div className="room-grid"><label>門軸側<select value={room.doorHinge??'left'} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorHinge:e.target.value as 'left'|'right'}:r))}><option value="left">左側鉸鏈</option><option value="right">右側鉸鏈</option></select></label><label>開啟角度<input type="range" min="0" max="110" step="5" value={room.doorAngle??70} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorAngle:Number(e.target.value)}:r))}/><small>{room.doorAngle??70}°</small></label></div>
             <div className="room-grid"><label>門軸側<select value={room.doorHinge??'left'} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorHinge:e.target.value as 'left'|'right'}:r))}><option value="left">左側鉸鏈</option><option value="right">右側鉸鏈</option></select></label><label>開啟角度<input type="range" min="0" max="110" step="5" value={room.doorAngle??70} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,doorAngle:Number(e.target.value)}:r))}/><small>{room.doorAngle??70}°</small></label></div>
             <div className="room-grid">
               <label>中心 X（m）<input type="number" step=".1" min={-roomWidth/2} max={roomWidth/2} value={room.x} onChange={e=>setRooms(current=>current.map(r=>r.id===room.id?{...r,x:Math.min(roomWidth/2,Math.max(-roomWidth/2,Number(e.target.value)||0))}:r))}/></label>
