@@ -9,7 +9,19 @@ type SurfaceMode = 'oak' | 'light' | 'stone';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
-type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
+type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'box';
+type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
+const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string}[]=[
+  {kind:'bed',name:'雙人床',width:1.8,depth:2,height:.38,color:'#d7c2aa'},
+  {kind:'sofa',name:'三人沙發',width:2.1,depth:.85,height:.78,color:'#9b8068'},
+  {kind:'dining-table',name:'餐桌',width:1.5,depth:.85,height:.76,color:'#a98562'},
+  {kind:'chair',name:'餐椅',width:.48,depth:.5,height:.88,color:'#8b7764'},
+  {kind:'wardrobe',name:'衣櫃',width:1.6,depth:.62,height:2.1,color:'#c5ad91'},
+  {kind:'tv-cabinet',name:'電視櫃',width:1.6,depth:.42,height:.52,color:'#a58b70'},
+  {kind:'desk',name:'書桌',width:1.2,depth:.62,height:.76,color:'#a98562'},
+  {kind:'kitchen-counter',name:'廚具檯面',width:1.8,depth:.62,height:.9,color:'#b8a18a'},
+  {kind:'box',name:'自訂方塊',width:1.2,depth:.7,height:.75,color:'#b8a18a'}
+];
 type PlanBounds = {left:number;right:number;top:number;bottom:number};
 const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
 
@@ -249,8 +261,41 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     const furnitureMeshes:THREE.Mesh[]=[];
     if(styleMode==='furnished'){
       for(const item of furnitureItems){
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),new THREE.MeshStandardMaterial({color:item.color,roughness:.78}));
-        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;mesh.userData.rotation=item.rotation;scene.add(mesh);furnitureMeshes.push(mesh);
+        const material=new THREE.MeshStandardMaterial({color:item.color,roughness:.78});
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),material);
+        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;mesh.userData.rotation=item.rotation;scene.add(mesh);
+        const addDetail=(w:number,h:number,d:number,x:number,y:number,z:number,color:string)=>{
+          const detail=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.72}));
+          detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
+        };
+        const kind=item.kind??'box',w=item.width,d=item.depth,h=item.height;
+        if(kind==='bed'){
+          addDetail(w*.78,.055,d*.28,0,h/2+.03,-d*.31,'#f5f0e8');
+          addDetail(w*.34,.07,d*.18,-w*.25,h/2+.065,-d*.34,'#ffffff');
+          addDetail(w*.34,.07,d*.18,w*.25,h/2+.065,-d*.34,'#ffffff');
+        }else if(kind==='sofa'){
+          addDetail(w,.42,Math.min(.2,d*.24),0,h*.7,-d*.39,'#806b5b');
+          for(const x of [-w*.32,0,w*.32])addDetail(w*.28,h*.55,d*.7,x,h*.58,d*.02,'#b49a82');
+          addDetail(.13,.12,d*.86,-w*.43,h*.43,0,'#725d50');addDetail(.13,.12,d*.86,w*.43,h*.43,0,'#725d50');
+        }else if(kind==='dining-table'||kind==='desk'){
+          const legH=Math.max(.08,h*.82),legW=Math.min(.09,w*.1),legD=Math.min(.09,d*.14);
+          for(const x of [-w*.42,w*.42])for(const z of [-d*.38,d*.38])addDetail(legW,legH,legD,x,-h*.08,z,'#765b43');
+          addDetail(w*.96,.045,d*.96,0,h*.47,0,'#d0b08b');
+        }else if(kind==='chair'){
+          addDetail(w*.9,.08,d*.88,0,-h*.08,d*.02,'#b99a78');
+          addDetail(w*.9,h*.58,.09,0,h*.23,-d*.42,'#765f4d');
+          for(const x of [-w*.36,w*.36])for(const z of [-d*.34,d*.34])addDetail(.045,h*.38,.045,x,-h*.3,z,'#765b43');
+        }else if(kind==='wardrobe'){
+          addDetail(w*.94,h*.82,.035,0,0,d*.51,'#dfd0bd');
+          addDetail(.025,h*.18,.035,-w*.08,0,d*.54,'#8b735d');addDetail(.025,h*.18,.035,w*.08,0,d*.54,'#8b735d');
+        }else if(kind==='tv-cabinet'){
+          addDetail(w*.94,.045,d*.94,0,h*.48,0,'#d4bea4');
+          for(const x of [-w*.38,w*.38])addDetail(.06,.12,.07,x,-h*.43,d*.32,'#6f5b4a');
+        }else if(kind==='kitchen-counter'){
+          addDetail(w*.98,.055,d*.98,0,h*.48,0,'#e7e5df');
+          addDetail(w*.28,.018,d*.25,w*.2,h*.52,0,'#777f84');
+        }
+        furnitureMeshes.push(mesh);
       }
     }
 
@@ -445,7 +490,7 @@ export default function App() {
           if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
           setCeiling(Boolean(data.ceiling));
           if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12).map((r:RoomZone)=>({...r,type:r.type&&['living','bedroom','dining','kitchen','bathroom','study','other'].includes(r.type)?r.type:inferRoomType(r.name)})));
-          if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60));
+          if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60).map((f:FurnitureItem)=>({...f,kind:f.kind&&FURNITURE_CATALOG.some(p=>p.kind===f.kind)?f.kind:'box'})));
           if(Array.isArray(data.lines))setRestoredLines(data.lines.filter((v:PlanLine)=>v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end));
           if(['north','south','east','west'].includes(data.doorSide))setDoorSide(data.doorSide);
           if(Number.isFinite(data.doorOffset))setDoorOffset(data.doorOffset);
@@ -653,8 +698,15 @@ export default function App() {
         <div className="section-title">06 / 家具編輯</div>
         <div className="room-editor furniture-editor">
           <p>切換至「家具配置」模式後，可直接在 3D 畫面拖曳家具移動，也可調整尺寸、旋轉角度與顏色。家具位置以空間中心為原點。</p>
+          <div className="furniture-catalog">
+            <b>家具模型庫</b>
+            <div className="furniture-catalog-grid">
+              {FURNITURE_CATALOG.map(preset=><button type="button" key={preset.kind} disabled={furnitureItems.length>=60} onClick={()=>{const item={...preset,id:crypto.randomUUID(),x:0,z:0,rotation:0};setFurnitureItems(items=>[...items,item]);setSelectedFurnitureIds([item.id]);setStyleMode('furnished');}}><span className={`catalog-icon catalog-${preset.kind}`}/><span>{preset.name}</span></button>)}
+            </div>
+            <small>選擇家具後會加入 3D 空間，可再調整尺寸、顏色與位置。</small>
+          </div>
           <div className="furniture-add-row">
-            <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={()=>setFurnitureItems(items=>[...items,{id:crypto.randomUUID(),name:'新家具',x:0,z:0,width:1.2,depth:.7,height:.75,rotation:0,color:'#b8a18a'}])}>＋ 新增家具</button>
+            <button type="button" className="room-add" disabled={furnitureItems.length>=60} onClick={()=>setFurnitureItems(items=>[...items,{id:crypto.randomUUID(),name:'新家具',kind:'box',x:0,z:0,width:1.2,depth:.7,height:.75,rotation:0,color:'#b8a18a'}])}>＋ 新增自訂家具</button>
             <button type="button" className="room-add" onClick={()=>setStyleMode('furnished')}>切換家具配置</button>
           </div>
           <div className="furniture-bulk-tools">
