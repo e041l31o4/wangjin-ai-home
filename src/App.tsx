@@ -459,7 +459,13 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           for(const x of [-w*.36,w*.36])for(const z of [-d*.34,d*.34])addDetail(.045,h*.38,.045,x,-h*.3,z,'#765b43');
         }else if(kind==='wardrobe'){
           addDetail(w*.94,h*.82,.035,0,0,d*.51,'#dfd0bd');
-          addDetail(.025,h*.18,.035,-w*.08,0,d*.54,'#8b735d');addDetail(.025,h*.18,.035,w*.08,0,d*.54,'#8b735d');
+          addDetail(.025,h*.82,.045,0,0,d*.545,'#a58b70');
+          for(const x of [-w*.22,w*.22]){
+            addDetail(.035,.22,.045,x,h*.02,d*.565,'#8b735d');
+            addDetail(.018,.12,.035,x,h*.02,d*.59,'#d9c4a8');
+          }
+          addDetail(w*.88,.018,.035,0,-h*.2,d*.55,'#a58b70');
+          addDetail(w*.88,.018,.035,0,-h*.42,d*.55,'#a58b70');
         }else if(kind==='tv-cabinet'){
           addDetail(w*.94,.045,d*.94,0,h*.48,0,'#d4bea4');
           for(const x of [-w*.38,w*.38])addDetail(.06,.12,.07,x,-h*.43,d*.32,'#6f5b4a');
