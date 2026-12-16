@@ -405,7 +405,7 @@ export default function App() {
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
   const exportProject=()=>{
-    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:activeLines,rooms,furnitureItems,disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
+    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,surfaceMode,view,ceiling,roomDimensionsMeters:{width:roomWidth,depth:roomDepth,height:3.1},openings:{door:{side:doorSide,offset:doorOffset,width:doorWidth,height:2.1},window:{side:windowSide,offset:windowOffset,width:windowWidth,sillHeight:.9,topHeight:2.1}},sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:activeLines,rooms,furnitureItems,disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
     setNotice('專案設定 JSON 已匯出。');
@@ -551,7 +551,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode={styleMode} surfaceMode={surfaceMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode} surfaceMode={surfaceMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
