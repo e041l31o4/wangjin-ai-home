@@ -275,12 +275,16 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const partitionRequests:PartitionRequest[]=[];
     const roomWindowFrameMat=new THREE.MeshStandardMaterial({color:'#f4f0e8',roughness:.48,metalness:.08});
     const roomWindowGlassMat=new THREE.MeshPhysicalMaterial({color:'#a9d5e8',transparent:true,opacity:.72,roughness:.12,metalness:.04,side:THREE.DoubleSide});
+    const roomWindowVisualKeys=new Set<string>();
     const addRoomWindowVisual=(axis:'h'|'v',fixed:number,start:number,end:number,room:RoomZone,side:'north'|'south'|'east'|'west')=>{
       if(room.windowSide!==side)return;
       const span=end-start,width=Math.min(room.windowWidth??1.5,span*.72);
       if(width<.45)return;
       const center=start+THREE.MathUtils.clamp(room.windowOffset??.5,.1,.9)*span;
-      const height=1.05,sill=.88,frame=.065,depth=.045,y=sill+height/2;
+      const visualKey=[axis,Math.round(fixed*100),Math.round(center*100),Math.round(width*100)].join(':');
+      if(roomWindowVisualKeys.has(visualKey))return;
+      roomWindowVisualKeys.add(visualKey);
+      const height=1.05,sill=.88,frame=.065,depth=.055,y=sill+height/2;
       const make=(w:number,h:number,d:number,x:number,yy:number,z:number,mat:THREE.Material)=>{
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
         mesh.position.set(x,yy,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
@@ -292,6 +296,9 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         make(width,frame,depth,center,sill+frame/2,face,roomWindowFrameMat);
         make(frame,height,depth,center-width/2+frame/2,y,face,roomWindowFrameMat);
         make(frame,height,depth,center+width/2-frame/2,y,face,roomWindowFrameMat);
+        make(.045,height-frame*2,depth,center,y,face,roomWindowFrameMat);
+        make(width-frame*2,.045,depth,center,sill+height*.52,face,roomWindowFrameMat);
+        make(width+.16,.075,.13,center,sill-.025,face+(side==='north'?.025:-.025),roomWindowFrameMat);
       }else{
         const face=fixed+(side==='west'?.075:-.075);
         make(depth,height-frame*2,width-frame*2,face,y,center,roomWindowGlassMat);
@@ -299,6 +306,9 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         make(depth,frame,width,face,sill+frame/2,center,roomWindowFrameMat);
         make(depth,height,frame,face,y,center-width/2+frame/2,roomWindowFrameMat);
         make(depth,height,frame,face,y,center+width/2-frame/2,roomWindowFrameMat);
+        make(depth,height-frame*2,.045,face,y,center,roomWindowFrameMat);
+        make(depth,.045,width-frame*2,face,sill+height*.52,center,roomWindowFrameMat);
+        make(.13,.075,width+.16,face+(side==='west'?.025:-.025),sill-.025,center,roomWindowFrameMat);
       }
     };
     const requestPartition=(axis:'h'|'v',fixed:number,start:number,end:number,room:RoomZone,side:'north'|'south'|'east'|'west')=>{
