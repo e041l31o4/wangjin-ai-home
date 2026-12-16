@@ -248,14 +248,30 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
         else put(depth,frameWidth,width,xPlane,doorHeight+frameWidth/2,center,frameMat);
         const leaf=put(horizontal?panelWidth:depth,doorHeight,horizontal?depth:panelWidth,offsetX,doorHeight/2,offsetZ,doorMat);
         leaf.material=doorMat;
-        // Recessed door panel and a small metallic lever handle.
+        // Two inset timber panels, three visible hinges and a metallic lever.
+        const insetMat=new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.68});
+        const hingeMat=new THREE.MeshStandardMaterial({color:'#c6ad79',metalness:.68,roughness:.32});
+        const face=side==='north'||side==='west'?1:-1;
         if(horizontal){
-          put(panelWidth*.72,doorHeight*.7,.018,center,doorHeight*.52,zPlane+(side==='north'?.04:-.04),new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.65}));
-          const knobX=center+panelWidth*.36*(side==='north'?-1:1);
-          const knob= new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(knobX,1.02,zPlane+(side==='north'?.09:-.09));scene.add(knob);
+          const faceZ=zPlane+face*.052;
+          for(const [y,h] of [[.62,.72],[1.55,.72]] as [number,number][]){
+            put(panelWidth*.7,h,.018,center,y,faceZ,insetMat);
+          }
+          const hingeX=center-panelWidth*.43;
+          for(const y of [.28,1.02,1.78])put(.055,.16,.035,hingeX,y,zPlane+face*.065,hingeMat);
+          const knobX=center+panelWidth*.34;
+          const knob= new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(knobX,1.02,zPlane+face*.09);scene.add(knob);
+          put(.11,.025,.025,knobX-.045,1.02,zPlane+face*.09,metalMat);
         }else{
-          put(.018,doorHeight*.7,panelWidth*.72,xPlane+(side==='west'?.04:-.04),doorHeight*.52,center, new THREE.MeshStandardMaterial({color:'#b18b68',roughness:.65}));
-          const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(xPlane+(side==='west'?.09:-.09),1.02,center+panelWidth*.36*(side==='west'?-1:1));scene.add(knob);
+          const faceX=xPlane+face*.052;
+          for(const [y,h] of [[.62,.72],[1.55,.72]] as [number,number][]){
+            put(.018,h,panelWidth*.7,faceX,y,center,insetMat);
+          }
+          const hingeZ=center-panelWidth*.43;
+          for(const y of [.28,1.02,1.78])put(.035,.16,.055,xPlane+face*.065,y,hingeZ,hingeMat);
+          const knobZ=center+panelWidth*.34;
+          const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),metalMat);knob.position.set(xPlane+face*.09,1.02,knobZ);scene.add(knob);
+          put(.025,.025,.11,xPlane+face*.09,1.02,knobZ-.045,metalMat);
         }
       }else{
         const sillY=1.0,topY=2.12,midY=(sillY+topY)/2,glassH=topY-sillY;
