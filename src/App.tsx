@@ -1056,7 +1056,13 @@ export default function App() {
     const placed:FurnitureItem[]=[...manual];
     const templates=(room:RoomZone):{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string;positions:[number,number][]}[]=>{
       const w=Math.max(.5,room.width),d=Math.max(.5,room.depth),type=room.type??inferRoomType(room.name);
-      if(type==='bedroom')return [{kind:'bed',name:'雙人床',width:Math.min(1.8,w*.62),depth:Math.min(2,d*.58),height:.42,color:'#d7c2aa',positions:[[0,-.12],[0,.12],[-.12,0],[.12,0]]},{kind:'wardrobe',name:'衣櫃',width:Math.min(1.5,w*.72),depth:.58,height:2.05,color:'#c5ad91',positions:[[0,-.38],[0,.38],[-.35,0],[.35,0]]}];
+      if(type==='bedroom'){
+        const compact=w*d<8.5||w<2.8||d<2.8;
+        const bedWidth=Math.min(compact?1.35:1.65,w*.58);
+        const bedDepth=Math.min(compact?1.9:2,d*.56);
+        const wardrobeWidth=Math.min(compact?1.05:1.4,w*.52);
+        return [{kind:'bed',name:compact?'標準雙人床（小坪數）':'雙人床',width:bedWidth,depth:bedDepth,height:.42,color:'#d7c2aa',positions:[[0,-.12],[0,.12],[-.12,0],[.12,0]]},{kind:'wardrobe',name:'衣櫃',width:wardrobeWidth,depth:.55,height:2.05,color:'#c5ad91',positions:[[0,-.38],[0,.38],[-.35,0],[.35,0]]}];
+      }
       if(type==='living')return [{kind:'sofa',name:'三人沙發',width:Math.min(2.1,w*.7),depth:Math.min(.85,d*.28),height:.78,color:'#9b8068',positions:[[0,-.3],[0,.3],[-.25,0],[.25,0]]},{kind:'tv-cabinet',name:'電視櫃',width:Math.min(1.6,w*.65),depth:.42,height:.52,color:'#a58b70',positions:[[0,.34],[0,-.34],[-.3,0],[.3,0]]},{kind:'box',name:'茶几',width:Math.min(1.05,w*.36),depth:Math.min(.58,d*.2),height:.42,color:'#b99b7c',positions:[[0,0],[0,.12],[0,-.12]]}];
       if(type==='dining')return [{kind:'dining-table',name:'餐桌',width:Math.min(1.5,w*.62),depth:Math.min(.85,d*.52),height:.76,color:'#a98562',positions:[[0,0],[0,-.18],[0,.18]]}];
       if(type==='kitchen')return [{kind:'kitchen-counter',name:'廚具檯面',width:Math.min(1.8,w*.72),depth:Math.min(.62,d*.3),height:.9,color:'#b8a18a',positions:[[0,-.32],[0,.32],[-.3,0],[.3,0]]}];
