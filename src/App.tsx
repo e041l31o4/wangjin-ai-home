@@ -537,7 +537,7 @@ export default function App() {
         </div>}
         {analysis&&<div className="line-editor">
           <div className="line-editor-head"><b>04 / 牆線採用設定</b><span>{approvedLineIndexes.length} / {analysis.lines.length} 已採用</span></div>
-          <div className="line-actions"><button onClick={()=>setApprovedLineIndexes(analysis.lines.map((_,index)=>index))}>全選</button><button onClick={()=>setApprovedLineIndexes([])}>全部取消</button></div>
+          <div className="line-actions"><button onClick={()=>setApprovedLineIndexes(analysis.lines.map((_,index)=>index))}>全選</button><button onClick={()=>setApprovedLineIndexes(analysis.lines.map((line,index)=>line.strength>=.12?index:-1).filter(index=>index>=0))}>只選較強線段</button><button onClick={()=>setApprovedLineIndexes(analysis.lines.map((line,index)=>line.end-line.start>=.18?index:-1).filter(index=>index>=0))}>只選較長線段</button><button onClick={()=>setApprovedLineIndexes([])}>全部取消</button></div>
           <p>勾選的線段會投影成 3D 概念牆體；可取消勾選排除誤判。</p>
           <div className="line-list">{analysis.lines.map((line,index)=><label className="line-item" key={index}>
             <input type="checkbox" checked={approvedLineIndexes.includes(index)} onChange={e=>setApprovedLineIndexes(current=>e.target.checked?[...current,index]:current.filter(value=>value!==index))}/>
