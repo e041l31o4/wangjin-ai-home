@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { analyzePlanImage, type PlanAnalysis } from './lib/plan-analyzer';
+import { analyzePlanImage, type PlanAnalysis, type PlanLine } from './lib/plan-analyzer';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
 
-function Scene({ view, styleMode, ceiling, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; onReady?: () => void }) {
+function Scene({ view, styleMode, ceiling, planLines, onReady }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
 
@@ -44,10 +44,27 @@ function Scene({ view, styleMode, ceiling, onReady }: { view: ViewMode; styleMod
     addWall(thick, wallH, 8, -5, wallH/2, 0);
     addWall(thick, wallH, 8, 5, wallH/2, 0);
     addWall(10, wallH, thick, 0, wallH/2, 4);
-    // Interior partitions are a starter layout and are intentionally editable in later iterations.
-    addWall(0.13, wallH, 3.2, -1.25, wallH/2, -2.35);
-    addWall(3.1, wallH, 0.13, 1.55, wallH/2, 0.1);
-    addWall(0.13, wallH, 2.2, 2.8, wallH/2, 2.9);
+    if (planLines.length) {
+      // Convert approved normalized image segments into conceptual 3D partitions.
+      for (const line of planLines) {
+        if (line.axis === 'horizontal') {
+          const length = Math.max(0.25, (line.end - line.start) * 10);
+          const x = -5 + ((line.start + line.end) / 2) * 10;
+          const z = -4 + line.position * 8;
+          addWall(length, wallH, 0.13, x, wallH / 2, z);
+        } else {
+          const length = Math.max(0.25, (line.end - line.start) * 8);
+          const x = -5 + line.position * 10;
+          const z = -4 + ((line.start + line.end) / 2) * 8;
+          addWall(0.13, wallH, length, x, wallH / 2, z);
+        }
+      }
+    } else {
+      // Starter layout when no candidate line has been approved.
+      addWall(0.13, wallH, 3.2, -1.25, wallH/2, -2.35);
+      addWall(3.1, wallH, 0.13, 1.55, wallH/2, 0.1);
+      addWall(0.13, wallH, 2.2, 2.8, wallH/2, 2.9);
+    }
 
     if (styleMode === 'furnished') {
       const furniture = (w:number,h:number,d:number,x:number,y:number,z:number,color:string) => {
@@ -104,7 +121,7 @@ function Scene({ view, styleMode, ceiling, onReady }: { view: ViewMode; styleMod
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, onReady]);
+  }, [view, styleMode, ceiling, planLines, onReady]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -119,18 +136,20 @@ export default function App() {
   const [notice,setNotice]=useState('上傳家配圖後，即可開始建立空間。');
   const [analysis,setAnalysis]=useState<PlanAnalysis|null>(null);
   const [analyzing,setAnalyzing]=useState(false);
+  const [approvedLineIndexes,setApprovedLineIndexes]=useState<number[]>([]);
   const fileRef=useRef<HTMLInputElement>(null);
 
   const upload=(file?:File)=>{
     if(!file)return;
     if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
     if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
-    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
+    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
     const image = new Image();
     image.onload = () => {
       try {
         const result = analyzePlanImage(image);
         setAnalysis(result);
+        setApprovedLineIndexes(result.lines.map((_, index) => index));
         setNotice('本機分析完成：找到 ' + result.lines.length + ' 組線條候選。3D 牆體仍需下一階段校正後才會依圖生成。');
       } catch {
         setNotice('圖片已載入，但線條分析失敗；請嘗試較清晰的圖片。');
@@ -170,6 +189,15 @@ export default function App() {
           <p>{analysis.note}</p>
           <small>此為瀏覽器端影像處理，不呼叫付費 AI。候選線不等於已確認的牆體。</small>
         </div>}
+        {analysis&&<div className="line-editor">
+          <div className="line-editor-head"><b>04 / 牆線採用設定</b><span>{approvedLineIndexes.length} / {analysis.lines.length} 已採用</span></div>
+          <p>勾選的線段會投影成 3D 概念牆體；可取消勾選排除誤判。</p>
+          <div className="line-list">{analysis.lines.map((line,index)=><label className="line-item" key={index}>
+            <input type="checkbox" checked={approvedLineIndexes.includes(index)} onChange={e=>setApprovedLineIndexes(current=>e.target.checked?[...current,index]:current.filter(value=>value!==index))}/>
+            <span className={line.axis==='horizontal'?'axis-tag axis-h':'axis-tag axis-v'}>{line.axis==='horizontal'?'橫':'直'}</span>
+            <span>線段 {index+1}</span><small>{Math.round(line.start*100)}–{Math.round(line.end*100)}%</small>
+          </label>)}</div>
+        </div>}
         <div className="section-title">02 / 視覺風格</div>
         <div className="style-options">
           <button className={styleMode==='basic'?'style-card active':'style-card'} onClick={()=>setStyleMode('basic')}><span className="style-preview basic-preview"><i/></span><b>基本 3D</b><small>清晰結構模型</small></button>
@@ -185,14 +213,14 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling}/>
+          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[]}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳旋轉視角 · 滾輪縮放</>:<>W A S D / 方向鍵移動 · 目前為漫遊示範</>}</div>
           <button className="fullscreen-btn" onClick={()=>document.querySelector('.viewer')?.requestFullscreen?.()} title="全螢幕"><Maximize2 size={17}/></button>
           {!imageUrl&&<div className="empty-overlay"><div className="empty-symbol"><Camera size={30}/></div><b>你的空間，從一張家配圖開始</b><p>先上傳平面配置圖，建立你的第一個 3D 空間。</p><button onClick={()=>fileRef.current?.click()}><Upload size={16}/> 上傳家配圖</button></div>}
         </div>
         <div className="bottom-info"><span><i className="info-dot"/> {notice}</span><span className="model-status">MODEL 0.1.0 · LOCAL RENDER</span></div>
-        <div className="disclaimer">※ 目前 3D 牆體為功能展示用示意配置，尚未依上傳圖面自動重建。實際尺寸、牆線、門窗與家具位置需後續辨識及校正。</div>
+        <div className="disclaimer">※ 已採用線段會依圖片相對位置投影成概念牆體；目前尚未辨識真實比例、門窗、牆厚及結構，請勿作為施工依據。</div>
       </section>
     </section>
     <footer><span>© 2026 WANGJIN AI HOME</span><span>BUILT FOR SPATIAL STORYTELLING</span></footer>
