@@ -241,8 +241,8 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
       if(movingFurniture){
         pointerPosition(e);const point=new THREE.Vector3();
         if(raycaster.ray.intersectPlane(dragPlane,point)){
-          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+(Number(movingFurniture.userData.width)||1)/2,roomWidth/2-movingFurniture.geometry.parameters.width/2);
-          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+(Number(movingFurniture.userData.depth)||1)/2,roomDepth/2-movingFurniture.geometry.parameters.depth/2);
+          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+(Number(movingFurniture.userData.width)||1)/2,roomWidth/2-(Number(movingFurniture.userData.width)||1)/2);
+          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+(Number(movingFurniture.userData.depth)||1)/2,roomDepth/2-(Number(movingFurniture.userData.depth)||1)/2);
         }return;
       }
       if (!dragging) return;
