@@ -798,7 +798,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           addCylinder(.045,.045,.025,0,h*.6,-d*.28,'#aeb9bd');
         }else if(kind==='box'&&item.name.includes('淋浴區')){
           // Shower pan, slim framed glass screen and shower hardware.
-          addDetail(w,.035,d,'#b9d4df' as any,0,0,0,'#b9d4df');
+          addDetail(w,.035,d,0,-h*.46,0,'#b9d4df');
           addDetail(w*.035,h*1.9,.025,-w*.46,h*.95,d*.05,'#9baeb5');
           addDetail(.018,h*1.9,.025,-w*.46,h*.95,-d*.48,'#9baeb5');
           addDetail(w*.92,h*1.86,.012,0,h*.93,-d*.48,'#b8d5df');
