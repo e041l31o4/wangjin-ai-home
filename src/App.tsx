@@ -167,14 +167,26 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       // Keep a clear pier between a door opening and any configured window on the same wall.
       const safeWindowConfigs=windowConfigs.filter(window=>{
         const halfWindow=window.width/2;
-        return !doorConfigs.some(door=>Math.abs(window.center-door.center)>=halfWindow+.57);
+        // Keep windows only when they are sufficiently far from every door opening.
+        return !doorConfigs.some(door=>Math.abs(window.center-door.center)<halfWindow+.57);
       });
+      // Requests from adjacent rooms can describe the same shared-wall window.
+      // Collapse strongly overlapping intervals so the wall is cut only once.
+      const uniqueWindows:{center:number;width:number}[]=[];
+      for(const window of [...safeWindowConfigs].filter(item=>Number.isFinite(item.center)&&Number.isFinite(item.width)&&item.width>=.45).sort((a,b)=>a.center-b.center)){
+        const overlapIndex=uniqueWindows.findIndex(existing=>{
+          const overlap=Math.max(0,Math.min(existing.center+existing.width/2,window.center+window.width/2)-Math.max(existing.center-existing.width/2,window.center-window.width/2));
+          return overlap/Math.min(existing.width,window.width)>=.65;
+        });
+        if(overlapIndex<0)uniqueWindows.push({...window});
+        else if(window.width>uniqueWindows[overlapIndex].width)uniqueWindows[overlapIndex]={...window};
+      }
       const key=[axis,rounded(fixed),rounded(start),rounded(end)].join(':');
       if(partitionKeys.has(key)||end-start<.35)return;
       partitionKeys.add(key);
       const addSegment=(a:number,b:number)=>{
         if(b-a<.08)return;
-        const cuts=safeWindowConfigs.map(item=>({left:Math.max(a,item.center-item.width/2),right:Math.min(b,item.center+item.width/2)})).filter(item=>item.right-item.left>.25).sort((x,y)=>x.left-y.left);
+        const cuts=uniqueWindows.map(item=>({left:Math.max(a,item.center-item.width/2),right:Math.min(b,item.center+item.width/2)})).filter(item=>item.right-item.left>.25).sort((x,y)=>x.left-y.left);
         if(!cuts.length){
           if(axis==='h')addWall(b-a,wallH,.12,(a+b)/2,wallH/2,fixed);
           else addWall(.12,wallH,b-a,fixed,wallH/2,(a+b)/2);
@@ -280,7 +292,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const partitionRequests:PartitionRequest[]=[];
     const roomWindowFrameMat=new THREE.MeshStandardMaterial({color:'#f4f0e8',roughness:.48,metalness:.08});
     const roomWindowGlassMat=new THREE.MeshPhysicalMaterial({color:'#a9d5e8',transparent:true,opacity:.72,roughness:.12,metalness:.04,side:THREE.DoubleSide});
-    const roomWindowVisualKeys=new Set<string>();
+    const roomWindowVisualKeys:{axis:'h'|'v';fixed:number;center:number;width:number}[]=[];
     const addRoomWindowVisual=(axis:'h'|'v',fixed:number,start:number,end:number,room:RoomZone,side:'north'|'south'|'east'|'west')=>{
       if(room.windowSide!==side)return;
       const span=end-start,width=Math.min(room.windowWidth??1.5,span*.72);
@@ -288,9 +300,13 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       const center=start+THREE.MathUtils.clamp(room.windowOffset??.5,.1,.9)*span;
       const doorCenter=start+THREE.MathUtils.clamp(room.doorOffset??.5,.15,.85)*span;
       if(room.doorSide===side&&Math.abs(center-doorCenter)<width/2+.57)return;
-      const visualKey=[axis,Math.round(fixed*100),Math.round(center*100),Math.round(width*100)].join(':');
-      if(roomWindowVisualKeys.has(visualKey))return;
-      roomWindowVisualKeys.add(visualKey);
+      const duplicate=roomWindowVisualKeys.some(existing=>{
+        if(existing.axis!==axis||Math.abs(existing.fixed-fixed)>.08)return false;
+        const overlap=Math.max(0,Math.min(existing.center+existing.width/2,center+width/2)-Math.max(existing.center-existing.width/2,center-width/2));
+        return overlap/Math.min(existing.width,width)>=.65;
+      });
+      if(duplicate)return;
+      roomWindowVisualKeys.push({axis,fixed,center,width});
       const height=1.05,sill=.88,frame=.065,depth=.055,y=sill+height/2;
       const make=(w:number,h:number,d:number,x:number,yy:number,z:number,mat:THREE.Material)=>{
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
