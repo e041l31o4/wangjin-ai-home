@@ -24,18 +24,83 @@ async function getSession() {
   }
 }
 
+
+/**
+ * Remove empty page margins before inference. Real estate plan images are often
+ * screenshots or brochure exports where the actual drawing occupies only a
+ * small part of the bitmap. Resizing the whole page to 512px destroys wall detail.
+ * Keep a small margin so perimeter walls are never cropped away.
+ */
+function cropPlanContent(image: HTMLImageElement) {
+  const maxSource = 1400;
+  const sourceScale = Math.min(1, maxSource / Math.max(image.naturalWidth, image.naturalHeight));
+  const sourceWidth = Math.max(1, Math.round(image.naturalWidth * sourceScale));
+  const sourceHeight = Math.max(1, Math.round(image.naturalHeight * sourceScale));
+  const source = document.createElement('canvas');
+  source.width = sourceWidth;
+  source.height = sourceHeight;
+  const sourceContext = source.getContext('2d', { willReadFrequently: true });
+  if (!sourceContext) throw new Error('無法建立家配圖裁切畫布');
+  sourceContext.fillStyle = '#fff';
+  sourceContext.fillRect(0, 0, sourceWidth, sourceHeight);
+  sourceContext.drawImage(image, 0, 0, sourceWidth, sourceHeight);
+  const pixels = sourceContext.getImageData(0, 0, sourceWidth, sourceHeight).data;
+
+  let minX = sourceWidth, minY = sourceHeight, maxX = -1, maxY = -1;
+  const rowCounts = new Uint16Array(sourceHeight);
+  const colCounts = new Uint16Array(sourceWidth);
+  for (let y = 0; y < sourceHeight; y++) {
+    for (let x = 0; x < sourceWidth; x++) {
+      const p = (y * sourceWidth + x) * 4;
+      const r = pixels[p], g = pixels[p + 1], b = pixels[p + 2];
+      const gray = (r * 299 + g * 587 + b * 114) / 1000;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      // Exclude near-white paper, but retain pale colored CAD fills and gray strokes.
+      if (gray < 246 || chroma > 22) {
+        rowCounts[y]++;
+        colCounts[x]++;
+      }
+    }
+  }
+  const rowMin = Math.max(2, Math.round(sourceWidth * 0.001));
+  const colMin = Math.max(2, Math.round(sourceHeight * 0.001));
+  for (let y = 0; y < sourceHeight; y++) if (rowCounts[y] >= rowMin) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  for (let x = 0; x < sourceWidth; x++) if (colCounts[x] >= colMin) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+
+  if (maxX < minX || maxY < minY) return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false };
+  const boxWidth = maxX - minX + 1, boxHeight = maxY - minY + 1;
+  // Do not crop when content already fills the page; avoid trimming edge walls.
+  if (boxWidth > sourceWidth * 0.97 && boxHeight > sourceHeight * 0.97) {
+    return { canvas: source, width: sourceWidth, height: sourceHeight, cropped: false };
+  }
+  const margin = Math.max(8, Math.round(Math.max(boxWidth, boxHeight) * 0.035));
+  minX = Math.max(0, minX - margin); minY = Math.max(0, minY - margin);
+  maxX = Math.min(sourceWidth - 1, maxX + margin); maxY = Math.min(sourceHeight - 1, maxY + margin);
+  const cropWidth = maxX - minX + 1, cropHeight = maxY - minY + 1;
+  const cropped = document.createElement('canvas');
+  cropped.width = cropWidth;
+  cropped.height = cropHeight;
+  const cropContext = cropped.getContext('2d');
+  if (!cropContext) throw new Error('無法建立家配圖裁切結果');
+  cropContext.drawImage(source, minX, minY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+  return { canvas: cropped, width: cropWidth, height: cropHeight, cropped: true };
+}
+
 export async function analyzePlanImageAI(
   image: HTMLImageElement,
   onProgress?: (message: string) => void,
 ): Promise<PlanAnalysis> {
-  onProgress?.('載入平面圖 AI 模型（首次約 4.2 MB）…');
+  onProgress?.('裁切家配圖空白邊界並載入 AI 模型…');
   const ort = await import('onnxruntime-web');
   const session = await getSession();
 
-  const maxSide = 512;
-  const scale = maxSide / Math.max(image.naturalWidth, image.naturalHeight);
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const source = cropPlanContent(image);
+  // Higher working resolution retains thin interior walls and narrow room links.
+  // Content is cropped first so this does not waste pixels on brochure whitespace.
+  const maxSide = 768;
+  const scale = maxSide / Math.max(source.width, source.height);
+  const width = Math.max(1, Math.round(source.width * scale));
+  const height = Math.max(1, Math.round(source.height * scale));
   const paddedWidth = Math.ceil(width / 32) * 32;
   const paddedHeight = Math.ceil(height / 32) * 32;
   const canvas = document.createElement('canvas');
@@ -47,7 +112,7 @@ export async function analyzePlanImageAI(
   context.fillStyle = '#fff';
   context.fillRect(0, 0, paddedWidth, paddedHeight);
   context.imageSmoothingQuality = 'high';
-  context.drawImage(image, 0, 0, width, height);
+  context.drawImage(source.canvas, 0, 0, source.width, source.height, 0, 0, width, height);
 
   const pixels = context.getImageData(0, 0, paddedWidth, paddedHeight).data;
   const plane = paddedWidth * paddedHeight;
@@ -189,6 +254,6 @@ export async function analyzePlanImageAI(
     openingCandidates,
     confidence: meanConfidence > 0.82 ? 'high' : meanConfidence > 0.62 ? 'medium' : 'low',
     engine: 'semantic-ai',
-    note: '已使用 AI 分割遮罩進行輪廓向量化：牆線 ' + lines.length + ' 段、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
+    note: '已先裁切圖面留白，再以 768px AI 分割並向量化：牆線 ' + lines.length + ' 段、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
   };
 }
