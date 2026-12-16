@@ -130,15 +130,45 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
     for(let vi=0;vi<vertical.length;vi++)for(let vj=vi+1;vj<vertical.length;vj++){
       const left=vertical[vi],right=vertical[vj];
       const x1=Math.min(left.position,right.position),x2=Math.max(left.position,right.position),w=x2-x1;
-      if(w<.12||w>.88||w*h<.018)continue;
+      const aspect=w/h;
+      if(w<.12||w>.88||h<.12||w*h<.018||aspect<.38||aspect>2.65)continue;
       if(!covers(top,x1,x2)||!covers(bottom,x1,x2)||!covers(left,y1,y2)||!covers(right,y1,y2))continue;
-      const score=(top.strength+bottom.strength+left.strength+right.strength)/4;
-      const duplicate=roomCandidates.some(r=>Math.abs(r.x-(x1+x2)/2)<.035&&Math.abs(r.y-(y1+y2)/2)<.035&&Math.abs(r.width-w)<.07&&Math.abs(r.height-h)<.07);
-      if(!duplicate)roomCandidates.push({x:(x1+x2)/2,y:(y1+y2)/2,width:w,height:h,score});
+      // Reward strong, continuous perimeter edges; penalize unusually skinny candidates.
+      const edgeScore=(top.strength+bottom.strength+left.strength+right.strength)/4;
+      const shapePenalty=aspect<.55||aspect>2.1?.82:1;
+      const score=edgeScore*shapePenalty;
+      const candidate={x:(x1+x2)/2,y:(y1+y2)/2,width:w,height:h,score};
+      const intersection=(a:PlanRoomCandidate,b:PlanRoomCandidate)=>{
+        const leftEdge=Math.max(a.x-a.width/2,b.x-b.width/2);
+        const rightEdge=Math.min(a.x+a.width/2,b.x+b.width/2);
+        const topEdge=Math.max(a.y-a.height/2,b.y-b.height/2);
+        const bottomEdge=Math.min(a.y+a.height/2,b.y+b.height/2);
+        return Math.max(0,rightEdge-leftEdge)*Math.max(0,bottomEdge-topEdge);
+      };
+      const iou=(a:PlanRoomCandidate,b:PlanRoomCandidate)=>{
+        const overlap=intersection(a,b);
+        return overlap/(a.width*a.height+b.width*b.height-overlap);
+      };
+      const duplicate=roomCandidates.some(existing=>iou(existing,candidate)>.68);
+      if(!duplicate)roomCandidates.push(candidate);
     }
   }
-  roomCandidates.sort((a,b)=>b.score*a.width*a.height-a.score*b.width*b.height);
-  const selectedRooms=roomCandidates.slice(0,12);
+  roomCandidates.sort((a,b)=>(b.score*b.width*b.height)-(a.score*a.width*a.height));
+  // Keep the strongest non-overlapping room proposals rather than nested duplicates.
+  const selectedRooms:PlanRoomCandidate[]=[];
+  for(const candidate of roomCandidates){
+    const overlaps=selectedRooms.some(existing=>{
+      const leftEdge=Math.max(existing.x-existing.width/2,candidate.x-candidate.width/2);
+      const rightEdge=Math.min(existing.x+existing.width/2,candidate.x+candidate.width/2);
+      const topEdge=Math.max(existing.y-existing.height/2,candidate.y-candidate.height/2);
+      const bottomEdge=Math.min(existing.y+existing.height/2,candidate.y+candidate.height/2);
+      const overlap=Math.max(0,rightEdge-leftEdge)*Math.max(0,bottomEdge-topEdge);
+      const union=existing.width*existing.height+candidate.width*candidate.height-overlap;
+      return union>0&&overlap/union>.52;
+    });
+    if(!overlaps)selectedRooms.push(candidate);
+    if(selectedRooms.length===12)break;
+  }
   const strong = lines.filter(line => line.strength > 0.12).length;
   const contrast = Math.max(...gray) - Math.min(...gray);
   const confidence: PlanAnalysis['confidence'] = contrast > 110 && strong >= 12 ? 'high' : contrast > 65 && strong >= 5 ? 'medium' : 'low';
