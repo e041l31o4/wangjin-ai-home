@@ -61,6 +61,26 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, focusRoom, roomWidt
       mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
     };
     const wallH = 3.1, thick = 0.16;
+    // Room rectangles create conceptual interior partitions; outer-edge segments are omitted.
+    const partitionKeys=new Set<string>();
+    const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number)=>{
+      const rounded=(value:number)=>Math.round(value*100)/100;
+      const key=[axis,rounded(fixed),rounded(start),rounded(end)].join(':');
+      if(partitionKeys.has(key)||end-start<.35)return;
+      partitionKeys.add(key);
+      if(axis==='h')addWall(end-start,wallH,.12,(start+end)/2,wallH/2,fixed);
+      else addWall(.12,wallH,end-start,fixed,wallH/2,(start+end)/2);
+    };
+    for(const room of rooms){
+      const w=Math.min(room.width,roomWidth),d=Math.min(room.depth,roomDepth);
+      const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+w/2,roomWidth/2-w/2);
+      const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+d/2,roomDepth/2-d/2);
+      const left=cx-w/2,right=cx+w/2,near=cz-d/2,far=cz+d/2;
+      if(near>-roomDepth/2+.18)addRoomPartition('h',near,left,right);
+      if(far<roomDepth/2-.18)addRoomPartition('h',far,left,right);
+      if(left>-roomWidth/2+.18)addRoomPartition('v',left,near,far);
+      if(right<roomWidth/2-.18)addRoomPartition('v',right,near,far);
+    }
     const addHorizontalOpeningWall = (z:number, side:string) => {
       const isDoor = side === doorSide;
       const isWindow = side === windowSide;
