@@ -76,3 +76,6 @@
 
 
 .opening-candidate{align-items:flex-start;flex-direction:column;gap:7px}.opening-candidate>span{color:#465b6d;line-height:1.45}.opening-candidate-actions{display:flex;gap:7px;flex-wrap:wrap}.opening-candidate-actions button{padding:6px 9px}.opening-candidate-actions button:disabled{opacity:.4;cursor:not-allowed}
+
+
+.calibration-panel{display:grid;gap:9px;padding:11px;border:1px solid #dce5eb;border-radius:10px;background:#f7fafc}.calibration-panel p{margin:0;color:#718092;font-size:10px;line-height:1.55}.calibration-panel label{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;color:#586c7d;font-size:11px}.calibration-panel label span{color:#315e78;font-variant-numeric:tabular-nums}.calibration-panel input{grid-column:1/-1;width:100%;accent-color:#315e78}.calibration-panel>button{justify-self:start;border:1px solid #cbd9e2;border-radius:6px;background:#fff;color:#315e78;padding:6px 9px;font-size:10px;cursor:pointer}
