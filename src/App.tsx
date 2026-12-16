@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { analyzePlanImage, type PlanAnalysis, type PlanLine } from './lib/plan-analyzer';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
@@ -195,7 +195,7 @@ export default function App() {
   const [windowWidth,setWindowWidth]=useState(1.5);
   const fileRef=useRef<HTMLInputElement>(null);
   const projectFileRef=useRef<HTMLInputElement>(null);
-  const activeLines=analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines;
+  const activeLines=useMemo(()=>analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):restoredLines,[analysis,approvedLineIndexes,restoredLines]);
 
   useEffect(()=>{
     try{
@@ -231,8 +231,12 @@ export default function App() {
   },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth]);
   const clearLocalSession=()=>{
     localStorage.removeItem('wangjin-ai-home-session-v1');
+    setProjectName('我的第一個 3D 空間');setRoomWidth(10);setRoomDepth(8);
+    setStyleMode('basic');setView('dollhouse');setCeiling(false);
+    setDoorSide('south');setDoorOffset(.5);setDoorWidth(.9);
+    setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);
     setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);
-    setNotice('已清除本機自動儲存資料。');
+    setNotice('工作階段已重設；新的預設工作階段將重新儲存在此瀏覽器。');
   };
 
   const upload=(file?:File)=>{
@@ -300,7 +304,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="side-heading"><div><span className="eyebrow">WORKSPACE</span><h1>空間工作室</h1></div><button className="icon-btn" title="說明"><CircleHelp size={18}/></button></div>
         <label className="field-label">專案名稱</label><input className="project-input" value={projectName} onChange={e=>setProjectName(e.target.value)}/>
-        <div className="session-status"><span><i/> 本機自動儲存</span><small>{lastSaved ? "最近儲存：" + lastSaved : "尚未儲存"}</small><button type="button" onClick={clearLocalSession}>清除</button></div>
+        <div className="session-status"><span><i/> 本機自動儲存</span><small>{lastSaved ? "最近儲存：" + lastSaved : "尚未儲存"}</small><button type="button" onClick={clearLocalSession}>重設</button></div>
         <div className="section-title">01 / 匯入家配圖</div>
         <button className="upload-zone" onClick={()=>fileRef.current?.click()}>
           {imageUrl?<span className="plan-preview"><img src={imageUrl} alt="已上傳家配圖"/>{analysis&&<svg className="plan-lines" viewBox="0 0 1000 1000" preserveAspectRatio="none">{analysis.lines.map((line,i)=>line.axis==='horizontal'?<line key={i} x1={line.start*1000} x2={line.end*1000} y1={line.position*1000} y2={line.position*1000}/>:<line key={i} y1={line.start*1000} y2={line.end*1000} x1={line.position*1000} x2={line.position*1000}/>)}</svg>}</span>:<><span className="upload-icon"><FileImage size={23}/></span><b>上傳家配圖</b><small>JPG、PNG、WebP · 最大 15 MB</small><span className="upload-cta"><Upload size={15}/> 選擇檔案</span></>}
