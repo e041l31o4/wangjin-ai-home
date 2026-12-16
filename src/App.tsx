@@ -477,11 +477,35 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           addDetail(w*.88,.018,.035,0,-h*.2,d*.55,'#a58b70');
           addDetail(w*.88,.018,.035,0,-h*.42,d*.55,'#a58b70');
         }else if(kind==='tv-cabinet'){
-          addDetail(w*.94,.045,d*.94,0,h*.48,0,'#d4bea4');
+          // Finished console top, three front storage bays, drawer seams and discreet pulls.
+          addDetail(w*.98,.055,d*.98,0,h*.48,0,'#d4bea4');
+          for(const x of [-w*.31,0,w*.31]){
+            addDetail(w*.28,h*.62,.035,x,-h*.02,d*.515,'#b99b7c');
+            addDetail(w*.22,.012,.018,x,-h*.02,d*.538,'#8d735b');
+            addDetail(.075,.025,.035,x,h*.02,d*.55,'#d8c5ad');
+          }
+          addDetail(w*.94,.025,.035,0,-h*.4,d*.52,'#8d735b');
           for(const x of [-w*.38,w*.38])addDetail(.06,.12,.07,x,-h*.43,d*.32,'#6f5b4a');
         }else if(kind==='kitchen-counter'){
-          addDetail(w*.98,.055,d*.98,0,h*.48,0,'#e7e5df');
-          addDetail(w*.28,.018,d*.25,w*.2,h*.52,0,'#777f84');
+          // Countertop, cabinet doors, drawer fronts, sink and a simple raised faucet.
+          addDetail(w*.98,.065,d*.98,0,h*.48,0,'#e7e5df');
+          const bays=Math.max(2,Math.min(4,Math.round(w/0.55)));
+          for(let i=0;i<bays;i++){
+            const x=-w*.42+(w*.84*(i+.5)/bays);
+            const panelW=w*.78/bays;
+            addDetail(panelW,h*.56,.035,x,-h*.12,d*.515,'#d7c9b8');
+            addDetail(.012,h*.5,.018,x,-h*.12,d*.538,'#a99a88');
+            addDetail(.075,.018,.025,x+panelW*.28,h*.02,d*.55,'#777f84');
+          }
+          addDetail(w*.98,.025,.04,0,-h*.43,d*.52,'#b6a48e');
+          // Recessed sink and tap on the worktop.
+          addDetail(w*.28,.012,d*.28,-w*.2,h*.525,0,'#6f7c82');
+          addDetail(w*.22,.014,d*.22,-w*.2,h*.535,0,'#aeb8bb');
+          addDetail(.035,.16,.035,-w*.2,h*.62,-d*.12,'#9ba5a8');
+          addDetail(.16,.035,.035,-w*.2,h*.69,-d*.2,'#9ba5a8');
+          // Two-burner hob on the opposite side.
+          addDetail(w*.28,.018,d*.25,w*.25,h*.53,0,'#333b40');
+          for(const x of [w*.19,w*.31])addCylinder(.055,.055,.012,x,h*.548,-d*.02,'#aeb4b6');
         }else if(kind==='curtain'){
           addDetail(w*.98,.055,d*.7,0,h*.48,0,'#8b7966');
           const folds= Math.max(5,Math.min(13,Math.round(w*6)));
