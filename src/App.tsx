@@ -1059,7 +1059,7 @@ export default function App() {
       return [{kind:'box',name:'收納家具',width:Math.min(1.2,w*.45),depth:Math.min(.7,d*.35),height:.75,color:'#b8a18a',positions:[[0,0],[-.25,-.2],[.25,.2]]}];
     };
     const inside=(item:FurnitureItem,room:RoomZone)=>furnitureCorners(item).every(p=>p.x>=room.x-room.width/2+.04&&p.x<=room.x+room.width/2-.04&&p.z>=room.z-room.depth/2+.04&&p.z<=room.z+room.depth/2-.04);
-    const nearDoor=(item:FurnitureItem,room:RoomZone)=>{const side=room.doorSide??'north',offset=room.doorOffset??.5;const dx=side==='west'?room.x-room.width/2:side==='east'?room.x+room.width/2:room.x-room.width/2+room.width*offset;const dz=side==='north'?room.z-room.depth/2:side==='south'?room.z+room.depth/2:room.z-room.depth/2+room.depth*offset;return Math.hypot(item.x-dx,item.z-dz)<.78;};
+    const nearDoor=(item:FurnitureItem,room:RoomZone)=>{const side=room.doorSide??'north',offset=room.doorOffset??.5,halfDoor=.46,clearance=.82,points=furnitureCorners(item),xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);if(side==='north'||side==='south'){const center=room.x-room.width/2+room.width*offset,along=minX<=center+halfDoor&&maxX>=center-halfDoor;const depth=side==='north'?minZ-room.z+room.depth/2:room.z+room.depth/2-maxZ;return along&&depth>=-.04&&depth<clearance;}const center=room.z-room.depth/2+room.depth*offset,along=minZ<=center+halfDoor&&maxZ>=center-halfDoor;const depth=side==='west'?minX-room.x+room.width/2:room.x+room.width/2-maxX;return along&&depth>=-.04&&depth<clearance;};
     const nearWindow=(item:FurnitureItem,room:RoomZone)=>{
       if(item.kind==='curtain')return false;
       const side=room.windowSide??(windowSide==='north'&&room.z-room.depth/2<=-roomDepth/2+.28?'north':windowSide==='south'&&room.z+room.depth/2>=roomDepth/2-.28?'south':windowSide==='west'&&room.x-room.width/2<=-roomWidth/2+.28?'west':windowSide==='east'&&room.x+room.width/2>=roomWidth/2-.28?'east':'none');
@@ -1071,6 +1071,7 @@ export default function App() {
       const across=side==='north'?points.map(p=>p.z-(room.z-room.depth/2)):side==='south'?points.map(p=>(room.z+room.depth/2)-p.z):side==='west'?points.map(p=>p.x-(room.x-room.width/2)):points.map(p=>(room.x+room.width/2)-p.x);
       return Math.min(...along)<=center+half&&Math.max(...along)>=center-half&&Math.min(...across)<.68;
     };
+    const canPlace=(item:FurnitureItem,room:RoomZone)=>inside(item,room)&&!nearDoor(item,room)&&!nearWindow(item,room)&&!placed.some(other=>furnitureOverlap(item,other));
     for(const room of rooms){
       for(const template of templates(room)){
         let accepted:FurnitureItem|null=null;
@@ -1092,21 +1093,21 @@ export default function App() {
         }
         for(const spot of candidates){
           const candidate:FurnitureItem={...template,id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜'+template.name,x:spot.x,z:spot.z,rotation:spot.rotation};
-          if(!inside(candidate,room)||nearDoor(candidate,room)||nearWindow(candidate,room)||placed.some(other=>furnitureOverlap(candidate,other)))continue;
+          if(!canPlace(candidate,room))continue;
           accepted=candidate;break;
         }
         if(!accepted)continue;
         placed.push(accepted);
         if(template.kind==='dining-table'){
           const chairSpots=[[accepted.x-accepted.width/2-.31,accepted.z,90],[accepted.x+accepted.width/2+.31,accepted.z,90],[accepted.x,accepted.z-accepted.depth/2-.31,0],[accepted.x,accepted.z+accepted.depth/2+.31,0]];
-          for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(inside(chair,room)&&!nearDoor(chair,room)&&!placed.some(other=>furnitureOverlap(chair,other)))placed.push(chair);}
+          for(const [x,z,rotation] of chairSpots){const chair:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜餐椅',kind:'chair',x,z,width:.48,depth:.5,height:.88,rotation,color:'#8b7764'};if(canPlace(chair,room))placed.push(chair);}
         }
         if(template.kind==='bed'){
-          for(const sign of [-1,1]){const side:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box',x:accepted.x+sign*(accepted.width/2+.22),z:accepted.z+accepted.depth*.28,width:.42,depth:.42,height:.48,rotation:0,color:'#b99e80'};if(inside(side,room)&&!nearDoor(side,room)&&!placed.some(other=>furnitureOverlap(side,other)))placed.push(side);}
+          for(const sign of [-1,1]){const side:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜床頭櫃',kind:'box',x:accepted.x+sign*(accepted.width/2+.22),z:accepted.z+accepted.depth*.28,width:.42,depth:.42,height:.48,rotation:0,color:'#b99e80'};if(canPlace(side,room))placed.push(side);}
         }
         if(template.kind==='sofa'){
           const plant:FurnitureItem={id:crypto.randomUUID(),name:'智慧配置｜'+room.name+'｜室內植栽',kind:'plant',x:room.x+room.width*.38,z:room.z+room.depth*.38,width:.5,depth:.5,height:1.25,rotation:0,color:'#638b62'};
-          if(inside(plant,room)&&!nearDoor(plant,room)&&!placed.some(other=>furnitureOverlap(plant,other)))placed.push(plant);
+          if(canPlace(plant,room))placed.push(plant);
         }
       }
     }
