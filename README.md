@@ -30,7 +30,7 @@ npm run preview
 
 ## 免費部署
 
-GitHub Actions 工作流程位於 `.github/workflows/deploy-pages.yml`，推送至 `main` 後會建置並部署至 GitHub Pages。若 Pages 尚未啟用，工作流程會嘗試啟用 Pages；部署是否成功以 Actions 執行結果為準。
+GitHub Actions 工作流程位於 `.github/workflows/deploy-pages.yml`。首次部署前，Repository 管理者需到 Settings → Pages → Build and deployment，將 Source 設為 GitHub Actions；完成一次性設定後，推送至 `main` 就會自動建置及部署。
 
 ## 重要限制
 
