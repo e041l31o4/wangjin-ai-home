@@ -872,7 +872,15 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       }
     };
     updateCamera();
+    const activePointers=new Map<number,{x:number;y:number}>();
+    let pinchStartDistance=0,pinchStartZoom=distance;
+    const pointerGap=()=>{const points=[...activePointers.values()];return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);};
     const down = (e: PointerEvent) => {
+      activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(activePointers.size>1){
+        if(view==='dollhouse'){pinchStartDistance=pointerGap();pinchStartZoom=distance;dragging=false;movingFurniture=null;furnitureStart=null;}
+        renderer.domElement.setPointerCapture(e.pointerId);return;
+      }
       const hit=styleMode==='furnished'&&view==='dollhouse'?furnitureHit(e):null;
       if(hit?.object instanceof THREE.Mesh){
         movingFurniture=hit.object;furnitureStart={x:movingFurniture.position.x,z:movingFurniture.position.z};
@@ -883,6 +891,15 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(activePointers.size>1){
+        if(view==='dollhouse'&&pinchStartDistance>0){
+          const currentGap=pointerGap();
+          distance=THREE.MathUtils.clamp(pinchStartZoom+(pinchStartDistance-currentGap)*.025,Math.max(roomWidth,roomDepth)*.75,Math.max(roomWidth,roomDepth)*3.2);
+          updateCamera();
+        }
+        return;
+      }
       if(movingFurniture){
         pointerPosition(e);const point=new THREE.Vector3();
         if(raycaster.ray.intersectPlane(dragPlane,point)){
@@ -987,7 +1004,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
       }
       lastX=e.clientX; lastY=e.clientY;
     };
-    const up = () => { if(movingFurniture&&furnitureStart){const id=String(movingFurniture.userData.furnitureId);furnitureMoveRef.current(id,movingFurniture.position.x,movingFurniture.position.z);}movingFurniture=null;furnitureStart=null;dragging=false; };
+    const up = (e:PointerEvent) => { activePointers.delete(e.pointerId);if(movingFurniture&&furnitureStart){const id=String(movingFurniture.userData.furnitureId);furnitureMoveRef.current(id,movingFurniture.position.x,movingFurniture.position.z);}movingFurniture=null;furnitureStart=null;dragging=false;pinchStartDistance=0; };
     const wheel = (e: WheelEvent) => { if(view==='dollhouse'){distance=THREE.MathUtils.clamp(distance+e.deltaY*.012,Math.max(roomWidth,roomDepth)*.75,Math.max(roomWidth,roomDepth)*3.2);updateCamera();} };
     renderer.domElement.addEventListener('pointerdown',down); renderer.domElement.addEventListener('pointermove',move); renderer.domElement.addEventListener('pointerup',up); renderer.domElement.addEventListener('pointercancel',up); renderer.domElement.addEventListener('wheel',wheel);
     const keys = (e: KeyboardEvent) => {
