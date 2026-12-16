@@ -196,40 +196,52 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
 
     if (styleMode === 'furnished') {
       const furniture = (w:number,h:number,d:number,x:number,y:number,z:number,color:string) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color, roughness:.78}));
-        m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+        const safeW=Math.max(.18,Math.min(w,roomWidth-.3));
+        const safeD=Math.max(.18,Math.min(d,roomDepth-.3));
+        const safeX=THREE.MathUtils.clamp(x,-roomWidth/2+safeW/2+.08,roomWidth/2-safeW/2-.08);
+        const safeZ=THREE.MathUtils.clamp(z,-roomDepth/2+safeD/2+.08,roomDepth/2-safeD/2-.08);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(safeW,h,safeD), new THREE.MeshStandardMaterial({color, roughness:.78}));
+        m.position.set(safeX,y,safeZ); m.castShadow = true; m.receiveShadow = true; scene.add(m);
       };
-      furniture(2.5,.42,1.05,-3,.28,-2.5,'#9b8068'); // sofa
-      furniture(1.5,.28,.8,-2.8,.14,-1.1,'#d0b99d');
-      furniture(2.1,.55,1.7,2.7,.36,-2.6,'#d8c9b4'); // bed
-      furniture(1.2,.85,.55,2.9,.43,2.5,'#8b6d52'); // kitchen island
-      furniture(1.3,.75,.7,-3.4,.38,2.5,'#b8a18a');
-      // Add room-aware furniture blocks sized to each manually defined zone.
+      // If no room zones exist yet, use a compact starter arrangement scaled to the floor.
+      if(rooms.length===0){
+        furniture(Math.min(2.1,roomWidth*.32),.42,Math.min(.85,roomDepth*.14),-roomWidth*.22,.28,-roomDepth*.2,'#9b8068');
+        furniture(Math.min(1.5,roomWidth*.24),.55,Math.min(1.25,roomDepth*.22),roomWidth*.2,.36,-roomDepth*.2,'#d8c9b4');
+        furniture(Math.min(1.1,roomWidth*.18),.75,.5,-roomWidth*.22,.38,roomDepth*.22,'#b8a18a');
+      }
+      // Room presets scale with each zone and keep every object inside its assigned room.
       for(const room of rooms){
-        const rw=Math.min(room.width,roomWidth),rd=Math.min(room.depth,roomDepth);
-        const cx=THREE.MathUtils.clamp(room.x,-roomWidth/2+rw/2,roomWidth/2-rw/2);
-        const cz=THREE.MathUtils.clamp(room.z,-roomDepth/2+rd/2,roomDepth/2-rd/2);
-        const name=room.name.toLowerCase();
+        const rw=Math.max(.5,Math.min(room.width,roomWidth)),rd=Math.max(.5,Math.min(room.depth,roomDepth));
+        const left=Math.max(-roomWidth/2,room.x-rw/2),right=Math.min(roomWidth/2,room.x+rw/2);
+        const back=Math.max(-roomDepth/2,room.z-rd/2),front=Math.min(roomDepth/2,room.z+rd/2);
+        const cx=(left+right)/2,cz=(back+front)/2,usableW=Math.max(.45,right-left-.24),usableD=Math.max(.45,front-back-.24);
+        const fit=(v:number,limit:number,min=.18)=>Math.max(Math.min(min,limit),Math.min(v,limit));
+        const place=(w:number,h:number,d:number,dx:number,dz:number,color:string)=>{
+          const fw=fit(w,usableW),fd=fit(d,usableD);
+          const x=THREE.MathUtils.clamp(cx+dx,left+.12+fw/2,right-.12-fw/2);
+          const z=THREE.MathUtils.clamp(cz+dz,back+.12+fd/2,front-.12-fd/2);
+          furniture(fw,h,fd,x,h/2,z,color);
+        };
         const roomType=room.type??inferRoomType(room.name);
-        const fw=Math.max(.35,Math.min(rw*.58, name.includes('床')||name.includes('臥')?1.8:1.5));
-        const fd=Math.max(.35,Math.min(rd*.48, name.includes('床')||name.includes('臥')?2:1));
         if(roomType==='bedroom'){
-          furniture(fw,.32,fd,cx,.22,cz,'#d7c2aa');
-          furniture(Math.min(.48,rw*.2),.42,Math.min(.48,rd*.2),cx-fw*.38,.21,cz-fd*.38,'#9c826a');
+          const bw=fit(Math.min(1.8,usableW*.62),usableW),bd=fit(Math.min(2,usableD*.62),usableD);
+          place(bw,.32,bd,0,-usableD*.08,'#d7c2aa');
+          place(Math.min(.42,usableW*.22),.42,Math.min(.42,usableD*.22),-usableW*.34,-usableD*.32,'#9c826a');
         }else if(roomType==='living'){
-          furniture(fw,.42,Math.min(.8,rd*.3),cx,.25,cz,'#9b8068');
-          furniture(Math.min(1.1,rw*.45),.22,.55,cx,.11,cz+Math.min(.65,rd*.25),'#d0b99d');
+          place(Math.min(2,usableW*.68),.42,Math.min(.78,usableD*.3),0,-usableD*.22,'#9b8068');
+          place(Math.min(1,usableW*.42),.22,Math.min(.48,usableD*.2),0,usableD*.3,'#d0b99d');
         }else if(roomType==='dining'){
-          furniture(Math.min(1.5,rw*.62),.12,Math.min(.85,rd*.42),cx,.78,cz,'#a98562');
-          for(const dx of [-.35,.35])for(const dz of [-.28,.28])furniture(.28,.48,.28,cx+dx,.24,cz+dz,'#8b7764');
+          place(Math.min(1.45,usableW*.58),.76,Math.min(.82,usableD*.42),0,0,'#a98562');
+          const chairW=fit(.28,usableW*.24),chairD=fit(.28,usableD*.24);
+          for(const dx of [-usableW*.32,usableW*.32])for(const dz of [-usableD*.32,usableD*.32])place(chairW,.46,chairD,dx,dz,'#8b7764');
         }else if(roomType==='kitchen'){
-          furniture(Math.min(1.8,rw*.72),.9,.55,cx,.45,cz,'#b8a18a');
+          place(Math.min(1.8,usableW*.72),.9,Math.min(.55,usableD*.3),0,0,'#b8a18a');
         }else if(roomType==='bathroom'){
-          furniture(Math.min(.8,rw*.4),.75,.48,cx,.38,cz,'#e8ecee');
-          furniture(.65,.08,.65,cx,.04,cz+Math.min(.45,rd*.2),'#b9d4dc');
+          place(Math.min(.8,usableW*.4),.75,Math.min(.48,usableD*.3),-usableW*.2,-usableD*.18,'#e8ecee');
+          place(Math.min(.62,usableW*.34),.08,Math.min(.62,usableD*.34),usableW*.2,usableD*.2,'#b9d4dc');
         }else if(roomType==='study'){
-          furniture(Math.min(1.2,rw*.55),.75,.55,cx,.38,cz,'#a98562');
-          furniture(.42,.45,.42,cx,.23,cz+Math.min(.5,rd*.2),'#8b7764');
+          place(Math.min(1.2,usableW*.55),.75,Math.min(.55,usableD*.3),0,-usableD*.18,'#a98562');
+          place(Math.min(.42,usableW*.24),.45,Math.min(.42,usableD*.24),0,usableD*.28,'#8b7764');
         }
       }
     }
