@@ -433,13 +433,22 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           detail.position.set(x,y,z);detail.castShadow=true;detail.receiveShadow=true;mesh.add(detail);
         };
         if(kind==='bed'){
-          addDetail(w*.78,.055,d*.28,0,h/2+.03,-d*.31,'#f5f0e8');
-          addDetail(w*.34,.07,d*.18,-w*.25,h/2+.065,-d*.34,'#ffffff');
-          addDetail(w*.34,.07,d*.18,w*.25,h/2+.065,-d*.34,'#ffffff');
+          // Layered mattress, pillows, headboard and short feet; details are positioned relative to the bed base.
+          addDetail(w*.96,.075,d*.88,0,h*.48,0,'#f4eee5');
+          addDetail(w*.34,.105,d*.19,-w*.25,h*.64,-d*.29,'#ffffff');
+          addDetail(w*.34,.105,d*.19,w*.25,h*.64,-d*.29,'#ffffff');
+          addDetail(w*.98,h*.72,.095,0,h*.42,-d*.455,'#8b6b50');
+          for(const x of [-w*.42,w*.42])for(const z of [-d*.4,d*.4])addDetail(.075,.12,.075,x,-h*.43,z,'#654b38');
+          addDetail(w*.9,.035,.045,0,-h*.36,d*.455,'#6f523d');
         }else if(kind==='sofa'){
-          addDetail(w,.42,Math.min(.2,d*.24),0,h*.7,-d*.39,'#806b5b');
-          for(const x of [-w*.32,0,w*.32])addDetail(w*.28,h*.55,d*.7,x,h*.58,d*.02,'#b49a82');
-          addDetail(.13,.12,d*.86,-w*.43,h*.43,0,'#725d50');addDetail(.13,.12,d*.86,w*.43,h*.43,0,'#725d50');
+          // Separate back cushions and seat pads create a softer, recognizable silhouette.
+          addDetail(w*.94,h*.72,.14,0,h*.08,-d*.39,'#806b5b');
+          for(const x of [-w*.31,0,w*.31]){
+            addDetail(w*.29,.18,d*.58,x,h*.31,d*.06,'#c0a58d');
+            addDetail(w*.27,.28,.12,x,h*.12,-d*.31,'#b49a82');
+          }
+          addDetail(.16,h*.58,d*.88,-w*.43,h*.02,0,'#725d50');
+          addDetail(.16,h*.58,d*.88,w*.43,h*.02,0,'#725d50');
         }else if(kind==='dining-table'||kind==='desk'){
           const legH=Math.max(.08,h*.82),legW=Math.min(.09,w*.1),legD=Math.min(.09,d*.14);
           for(const x of [-w*.42,w*.42])for(const z of [-d*.38,d*.38])addDetail(legW,legH,legD,x,-h*.08,z,'#765b43');
