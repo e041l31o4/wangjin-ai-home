@@ -5,6 +5,7 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp,
 
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
+type SurfaceMode = 'oak' | 'light' | 'stone';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
 
@@ -15,7 +16,7 @@ async function savePlanImage(file:File):Promise<void>{const db=await openImageDb
 async function loadPlanImage():Promise<{blob:Blob;name:string}|null>{const db=await openImageDb();const result=await new Promise<{blob:Blob;name:string}|null>((resolve,reject)=>{const request=db.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get('current');request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);});db.close();return result;}
 async function deletePlanImage():Promise<void>{const db=await openImageDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(IMAGE_STORE,'readwrite');tx.objectStore(IMAGE_STORE).delete('current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}
 
-function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
+function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, onFurnitureMove }: { view: ViewMode; styleMode: StyleMode; surfaceMode: SurfaceMode; ceiling: boolean; planLines: PlanLine[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
@@ -41,8 +42,10 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     const sun = new THREE.DirectionalLight(0xffffff, 2.3);
     sun.position.set(7, 13, 8); sun.castShadow = true; scene.add(sun);
 
-    const floorMat = new THREE.MeshStandardMaterial({ color: styleMode === 'furnished' ? '#c7ad8c' : '#d7dfe5', roughness: 0.88 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: styleMode === 'furnished' ? '#f0e9df' : '#f8fafc', roughness: 0.92 });
+    const floorColors:Record<SurfaceMode,string>={oak:'#c7ad8c',light:'#e1e5e8',stone:'#92999e'};
+    const wallColors:Record<SurfaceMode,string>={oak:'#f0e9df',light:'#f8fafc',stone:'#dedbd4'};
+    const floorMat = new THREE.MeshStandardMaterial({ color: floorColors[surfaceMode], roughness: 0.88 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColors[surfaceMode], roughness: 0.92 });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, 0.18, roomDepth), floorMat);
     floor.position.y = -0.09; floor.receiveShadow = true; scene.add(floor);
     for(const room of rooms){
@@ -277,7 +280,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom, styleMode]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom, styleMode, surfaceMode]);
 
   return <div className="scene-host" ref={host} />;
 }
@@ -287,6 +290,7 @@ export default function App() {
   const [fileName,setFileName]=useState('');
   const [view,setView]=useState<ViewMode>('dollhouse');
   const [styleMode,setStyleMode]=useState<StyleMode>('basic');
+  const [surfaceMode,setSurfaceMode]=useState<SurfaceMode>('oak');
   const [ceiling,setCeiling]=useState(false);
   const [projectName,setProjectName]=useState('我的第一個 3D 空間');
   const [notice,setNotice]=useState('上傳家配圖後，即可開始建立空間。');
@@ -323,6 +327,7 @@ export default function App() {
           if(Number.isFinite(data.roomWidth)&&data.roomWidth>=2&&data.roomWidth<=40)setRoomWidth(data.roomWidth);
           if(Number.isFinite(data.roomDepth)&&data.roomDepth>=2&&data.roomDepth<=40)setRoomDepth(data.roomDepth);
           if(data.styleMode==='furnished'||data.styleMode==='basic')setStyleMode(data.styleMode);
+          if(['oak','light','stone'].includes(data.surfaceMode))setSurfaceMode(data.surfaceMode);
           if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
           setCeiling(Boolean(data.ceiling));
           if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12));
@@ -363,13 +368,13 @@ export default function App() {
   useEffect(()=>{
     if(!sessionReady)return;
     const savedAt=new Date().toLocaleString('zh-TW',{hour12:false});
-    const data={app:'WANGJIN AI HOME',projectName,roomWidth,roomDepth,styleMode,view,ceiling,lines:activeLines,rooms,furnitureItems,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,savedAt};
+    const data={app:'WANGJIN AI HOME',projectName,roomWidth,roomDepth,styleMode,surfaceMode,view,ceiling,lines:activeLines,rooms,furnitureItems,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,savedAt};
     try{localStorage.setItem('wangjin-ai-home-session-v1',JSON.stringify(data));setLastSaved(savedAt);}catch{setNotice('瀏覽器儲存空間不足；請匯出 JSON 備份專案。');}
-  },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,rooms,furnitureItems]);
+  },[sessionReady,projectName,roomWidth,roomDepth,styleMode,view,ceiling,activeLines,doorSide,doorOffset,doorWidth,windowSide,windowOffset,windowWidth,rooms,furnitureItems,surfaceMode]);
   const clearLocalSession=()=>{
     localStorage.removeItem('wangjin-ai-home-session-v1');
     setProjectName('我的第一個 3D 空間');setRoomWidth(10);setRoomDepth(8);
-    setStyleMode('basic');setView('dollhouse');setCeiling(false);
+    setStyleMode('basic');setSurfaceMode('oak');setView('dollhouse');setCeiling(false);
     setDoorSide('south');setDoorOffset(.5);setDoorWidth(.9);
     setWindowSide('north');setWindowOffset(.5);setWindowWidth(1.5);
     setRestoredLines([]);setAnalysis(null);setApprovedLineIndexes([]);setRooms([]);setFurnitureItems([]);setSelectedRoomId('');setImageUrl('');setFileName('');
@@ -418,7 +423,7 @@ export default function App() {
         const lines:PlanLine[]=data.approvedWallLines.filter((line:unknown)=>{const v=line as PlanLine;return v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end;});
         setProjectName(typeof data.projectName==='string'?data.projectName:'匯入的 3D 空間');
         setRoomWidth(width);setRoomDepth(depth);
-        setStyleMode(data.styleMode==='furnished'?'furnished':'basic');
+        setStyleMode(data.styleMode==='furnished'?'furnished':'basic');setSurfaceMode(['oak','light','stone'].includes(data.surfaceMode)?data.surfaceMode:'oak');
         setView(data.view==='walk'?'walk':'dollhouse');setCeiling(Boolean(data.ceiling));
         setDoorSide(['north','south','east','west'].includes(data.openings?.door?.side)?data.openings.door.side:'south');
         setDoorOffset(Math.min(.9,Math.max(.1,Number(data.openings?.door?.offset)||.5)));
@@ -530,7 +535,13 @@ export default function App() {
           <button className={styleMode==='basic'?'style-card active':'style-card'} onClick={()=>setStyleMode('basic')}><span className="style-preview basic-preview"><i/></span><b>基本 3D</b><small>清晰結構模型</small></button>
           <button className={styleMode==='furnished'?'style-card active':'style-card'} onClick={()=>setStyleMode('furnished')}><span className="style-preview furnished-preview"><i/></span><b>情境家具</b><small>家具配置示意</small></button>
         </div>
-        <div className="section-title">07 / 空間檢視</div>
+        <div className="section-title">07 / 地板與牆面材質</div>
+        <div className="style-options surface-options">
+          <button className={surfaceMode==='oak'?'style-card active':'style-card'} onClick={()=>setSurfaceMode('oak')}><span className="surface-swatch oak-swatch"/><b>暖木地板</b><small>米色牆面</small></button>
+          <button className={surfaceMode==='light'?'style-card active':'style-card'} onClick={()=>setSurfaceMode('light')}><span className="surface-swatch light-swatch"/><b>淺色地板</b><small>純白牆面</small></button>
+          <button className={surfaceMode==='stone'?'style-card active':'style-card'} onClick={()=>setSurfaceMode('stone')}><span className="surface-swatch stone-swatch"/><b>石紋灰階</b><small>暖灰牆面</small></button>
+        </div>
+        <div className="section-title">08 / 空間檢視</div>
         <div className="toggle-row"><span>顯示天花板</span><button className={ceiling?'switch on':'switch'} onClick={()=>setCeiling(v=>!v)} aria-label="切換天花板"><i/></button></div>
         <div className="sidebar-note"><WandSparkles size={16}/><span>目前使用瀏覽器端即時 3D，不需付費 AI API。目前可調整整體寬深比例；門窗與牆體精確尺寸仍需後續校正。</span></div>
       </aside>
@@ -540,7 +551,7 @@ export default function App() {
           <button className="icon-btn" title="重設視角" onClick={()=>setView('dollhouse')}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} styleMode={styleMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
+          <Scene view={view} styleMode={styleMode={styleMode} surfaceMode={surfaceMode} ceiling={ceiling} planLines={activeLines} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
