@@ -10,7 +10,7 @@ type LightingMode = 'day' | 'evening' | 'night';
 type RoomType='living'|'bedroom'|'dining'|'kitchen'|'bathroom'|'study'|'other';
 type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; type?:RoomType; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
 const inferRoomType=(name:string):RoomType=>{const value=name.toLowerCase();if(value.includes('客廳')||value.includes('起居'))return'living';if(value.includes('臥')||value.includes('房'))return'bedroom';if(value.includes('餐'))return'dining';if(value.includes('廚'))return'kitchen';if(value.includes('衛浴')||value.includes('浴室')||value.includes('廁'))return'bathroom';if(value.includes('書')||value.includes('工作'))return'study';return'other';};
-type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'curtain'|'ceiling-light'|'plant'|'box';
+type FurnitureKind='bed'|'sofa'|'dining-table'|'chair'|'wardrobe'|'tv-cabinet'|'desk'|'kitchen-counter'|'curtain'|'ceiling-light'|'plant'|'tv-screen'|'box';
 type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string;kind?:FurnitureKind};
 const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:number;height:number;color:string}[]=[
   {kind:'bed',name:'雙人床',width:1.8,depth:2,height:.38,color:'#d7c2aa'},
@@ -24,6 +24,7 @@ const FURNITURE_CATALOG:{kind:FurnitureKind;name:string;width:number;depth:numbe
   {kind:'curtain',name:'落地窗簾',width:1.8,depth:.16,height:2.35,color:'#d8d1c5'},
   {kind:'ceiling-light',name:'吸頂燈',width:.48,depth:.48,height:.14,color:'#e8dfc7'},
   {kind:'plant',name:'室內植栽',width:.5,depth:.5,height:1.25,color:'#638b62'},
+  {kind:'tv-screen',name:'液晶電視',width:1.35,depth:.12,height:.82,color:'#252a30'},
   {kind:'box',name:'自訂方塊',width:1.2,depth:.7,height:.75,color:'#b8a18a'}
 ];
 type PlanBounds = {left:number;right:number;top:number;bottom:number};
@@ -521,6 +522,13 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
           addSphere(.15,-w*.2,h*.2,d*.05,'#6d9c62');
           addSphere(.16,w*.19,h*.18,-d*.04,'#3f754c');
           addSphere(.13,w*.04,h*.43,d*.03,'#78a86c');
+        }else if(kind==='tv-screen'){
+          // Independent flat-screen television: bezel, glass panel, lower status light and stand.
+          addDetail(w*.97,h*.9,.025,0,0,d*.53,'#15191e');
+          addDetail(w*.91,h*.82,.012,0,h*.015,d*.55,'#26323c');
+          addDetail(w*.08,.025,.018,0,-h*.465,d*.56,'#aeb8bd');
+          addDetail(.055,h*.12,.055,0,-h*.53,0,'#414950');
+          addDetail(w*.34,.035,d*.48,0,-h*.61,0,'#343b42');
         }
         if(kind==='ceiling-light'){
           mesh.position.y=wallH-.16;
