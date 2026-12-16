@@ -5,7 +5,8 @@ import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp,
 
 type ViewMode = 'dollhouse' | 'walk';
 type StyleMode = 'basic' | 'furnished';
-type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };\ntype FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
+type RoomZone = { id:string; name:string; x:number; z:number; width:number; depth:number; doorSide?:'north'|'south'|'east'|'west'; doorOffset?:number };
+type FurnitureItem = {id:string;name:string;x:number;z:number;width:number;depth:number;height:number;rotation:number;color:string};
 
 const IMAGE_DB_NAME='wangjin-ai-home-assets-v1';
 const IMAGE_STORE='assets';
@@ -280,7 +281,8 @@ export default function App() {
   const [windowSide,setWindowSide]=useState('north');
   const [windowOffset,setWindowOffset]=useState(0.5);
   const [windowWidth,setWindowWidth]=useState(1.5);
-  const [rooms,setRooms]=useState<RoomZone[]>([]);\n  const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
+  const [rooms,setRooms]=useState<RoomZone[]>([]);
+  const [furnitureItems,setFurnitureItems]=useState<FurnitureItem[]>([]);
   const [selectedRoomId,setSelectedRoomId]=useState('');
   const focusRoom=rooms.find(room=>room.id===selectedRoomId)??null;
   const fileRef=useRef<HTMLInputElement>(null);
@@ -299,7 +301,8 @@ export default function App() {
           if(data.styleMode==='furnished'||data.styleMode==='basic')setStyleMode(data.styleMode);
           if(data.view==='walk'||data.view==='dollhouse')setView(data.view);
           setCeiling(Boolean(data.ceiling));
-          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12));\n          if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60));
+          if(Array.isArray(data.rooms))setRooms(data.rooms.filter((r:RoomZone)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&[r.x,r.z,r.width,r.depth].every(Number.isFinite)&&r.width>0&&r.depth>0).slice(0,12));
+          if(Array.isArray(data.furnitureItems))setFurnitureItems(data.furnitureItems.filter((f:FurnitureItem)=>f&&typeof f.id==='string'&&typeof f.name==='string'&&[f.x,f.z,f.width,f.depth,f.height,f.rotation].every(Number.isFinite)&&f.width>0&&f.depth>0&&f.height>0).slice(0,60));
           if(Array.isArray(data.lines))setRestoredLines(data.lines.filter((v:PlanLine)=>v&&(v.axis==='horizontal'||v.axis==='vertical')&&[v.position,v.start,v.end,v.strength].every(Number.isFinite)&&v.position>=0&&v.position<=1&&v.start>=0&&v.end<=1&&v.start<v.end));
           if(['north','south','east','west'].includes(data.doorSide))setDoorSide(data.doorSide);
           if(Number.isFinite(data.doorOffset))setDoorOffset(data.doorOffset);
