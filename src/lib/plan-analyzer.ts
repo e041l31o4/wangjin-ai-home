@@ -223,9 +223,34 @@ export function analyzePlanImage(image: HTMLImageElement): PlanAnalysis {
   const wall=new Uint8Array(width*height);
   for(let i=0;i<wall.length;i++)wall[i]=gray[i]<threshold?1:0;
   const closed=wall.slice();
+  // Bridge small breaks in wall strokes, including typical door gaps in scaled
+  // residential plans. Keep the bridge bounded so unrelated room areas are not
+  // indiscriminately merged.
+  const bridgeGap=Math.max(3,Math.min(30,Math.round(Math.min(width,height)*.026)));
+  const bridgeRuns=(horizontal:boolean)=>{
+    const outer=horizontal?height:width,inner=horizontal?width:height;
+    for(let a=0;a<outer;a++){
+      let previousEnd=-1;
+      for(let b=0;b<inner;b++){
+        const index=horizontal?a*width+b:b*width+a;
+        if(!wall[index])continue;
+        if(previousEnd>=0&&b-previousEnd-1>0&&b-previousEnd-1<=bridgeGap){
+          for(let fill=previousEnd+1;fill<b;fill++){
+            const target=horizontal?a*width+fill:fill*width+a;
+            closed[target]=1;
+          }
+        }
+        previousEnd=b;
+      }
+    }
+  };
+  bridgeRuns(true);
+  bridgeRuns(false);
+  // Thicken one-pixel anti-aliased strokes to make connected wall boundaries
+  // survive flood-fill segmentation.
   for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
     const i=y*width+x;
-    if(wall[i]||((wall[i-1]&&wall[i+1])||(wall[i-width]&&wall[i+width])))closed[i]=1;
+    if(wall[i]||((closed[i-1]&&closed[i+1])||(closed[i-width]&&closed[i+width])))closed[i]=1;
   }
   const visited=new Uint8Array(width*height);
   const queue=new Int32Array(width*height);
