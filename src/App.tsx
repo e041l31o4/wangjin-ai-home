@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { analyzePlanImage, type PlanAnalysis, type PlanLine, type PlanOpeningCandidate } from './lib/plan-analyzer';
+import { analyzePlanImageAI } from './lib/plan-analyzer-ai';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
@@ -1635,8 +1636,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        try{const result=analyzePlanImage(image);const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);setAnalysis(result);setApprovedLineIndexes([]);setRestoredLines([]);setRooms(autoRooms);setNotice(autoRooms.length?'已自動辨識並重建 '+autoRooms.length+' 個空間輪廓；請查看 3D 格局。':'已重新分析家配圖，但目前無法可靠辨識封閉房間輪廓。');}
-        catch(error){console.error('WANGJIN restored floor-plan analysis failed',error);setNotice('家配圖已恢復，但分析程序發生錯誤；可重新整理後再試。');}
+        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);setAnalysis(result);setApprovedLineIndexes([]);setRestoredLines([]);setRooms(autoRooms);setNotice(autoRooms.length?'AI 已辨識 '+autoRooms.length+' 個房間區域；模型仍需以實際家配圖核對。':'AI 未能可靠辨識房間，沒有自動捏造 3D 格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1665,11 +1665,11 @@ export default function App() {
     if(!file.type.startsWith('image/')){setNotice('請選擇 JPG、PNG 或 WebP 圖片。');return;}
     if(file.size>15*1024*1024){setNotice('圖片請小於 15 MB。');return;}
     void savePlanImage(file).catch(()=>setNotice('圖片已載入，但瀏覽器無法保存原圖；請保留原始檔備份。'));
-    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setRestoredLines([]); setAnalyzing(true); setNotice('家配圖已載入，正在本機分析線條…');
+    const url=URL.createObjectURL(file); setImageUrl(old=>{if(old)URL.revokeObjectURL(old);return url;}); setFileName(file.name); setAnalysis(null); setApprovedLineIndexes([]); setRestoredLines([]); setAnalyzing(true); setNotice('家配圖已載入，正在啟動 AI 格局辨識…');
     const image = new Image();
     image.onload = () => {
       try {
-        const result = analyzePlanImage(image);
+        const result = await analyzePlanImageAI(image,setNotice);
         const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);
         setAnalysis(result);
         setApprovedLineIndexes([]);
@@ -1677,11 +1677,11 @@ export default function App() {
         setFurnitureItems([]);
         setSelectedRoomId(autoRooms[0]?.id??'');
         setNotice(autoRooms.length
-          ? '自動分析完成：找到 '+result.lines.length+' 組牆線候選，已依封閉輪廓自動建立 '+autoRooms.length+' 個 3D 空間區域。'
-          : '已掃描 '+result.lines.length+' 組線段，但未能可靠組成房間輪廓；目前不會憑空猜測格局。');
+          ? 'AI 格局辨識完成：找到 '+autoRooms.length+' 個房間區域，並分析 '+result.lines.length+' 組牆線候選。'
+          : 'AI 已完成影像分析，但未辨識出可信房間；不會憑空猜測格局。');
       } catch (error) {
-        console.error('WANGJIN floor-plan analysis failed', error);
-        setNotice('圖片已載入，但分析程序發生錯誤；請重新整理後再試。');
+        console.error('WANGJIN AI floor-plan analysis failed', error);
+        setNotice('AI 格局辨識失敗：'+(error instanceof Error?error.message:'未知錯誤')+'。請稍後重試。');
       } finally { setAnalyzing(false); }
     };
     image.onerror = () => { setAnalyzing(false); setNotice('圖片讀取失敗，請重新上傳。'); };
