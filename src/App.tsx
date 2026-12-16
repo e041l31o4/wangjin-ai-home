@@ -164,12 +164,17 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
     const partitionKeys=new Set<string>();
     const addRoomPartition=(axis:'h'|'v',fixed:number,start:number,end:number,doorConfigs:{center:number;hinge:'left'|'right';angle:number;swing:'in'|'out';side:'north'|'south'|'east'|'west'}[]=[],windowConfigs:{center:number;width:number}[]=[] )=>{
       const rounded=(value:number)=>Math.round(value*100)/100;
+      // Keep a clear pier between a door opening and any configured window on the same wall.
+      const safeWindowConfigs=windowConfigs.filter(window=>{
+        const halfWindow=window.width/2;
+        return !doorConfigs.some(door=>Math.abs(window.center-door.center)>=halfWindow+.57);
+      });
       const key=[axis,rounded(fixed),rounded(start),rounded(end)].join(':');
       if(partitionKeys.has(key)||end-start<.35)return;
       partitionKeys.add(key);
       const addSegment=(a:number,b:number)=>{
         if(b-a<.08)return;
-        const cuts=windowConfigs.map(item=>({left:Math.max(a,item.center-item.width/2),right:Math.min(b,item.center+item.width/2)})).filter(item=>item.right-item.left>.25).sort((x,y)=>x.left-y.left);
+        const cuts=safeWindowConfigs.map(item=>({left:Math.max(a,item.center-item.width/2),right:Math.min(b,item.center+item.width/2)})).filter(item=>item.right-item.left>.25).sort((x,y)=>x.left-y.left);
         if(!cuts.length){
           if(axis==='h')addWall(b-a,wallH,.12,(a+b)/2,wallH/2,fixed);
           else addWall(.12,wallH,b-a,fixed,wallH/2,(a+b)/2);
