@@ -551,6 +551,25 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
             }
           }
           nextX=bestX;nextZ=bestZ;
+          // Keep a clear approach zone in front of the configured entrance door.
+          const doorCenter=(doorSide==='north'||doorSide==='south')
+            ?-roomWidth/2+doorOffset*roomWidth
+            :-roomDepth/2+doorOffset*roomDepth;
+          const doorBlocked=(()=>{
+            const clearance=1.05,margin=.12;
+            if(doorSide==='north'||doorSide==='south'){
+              const along=Math.abs(nextX-doorCenter)<doorWidth/2+halfX+margin;
+              const inward=doorSide==='north'
+                ?nextZ-halfZ < -roomDepth/2+clearance && nextZ+halfZ > -roomDepth/2
+                :nextZ+halfZ > roomDepth/2-clearance && nextZ-halfZ < roomDepth/2;
+              return along&&inward;
+            }
+            const along=Math.abs(nextZ-doorCenter)<doorWidth/2+halfZ+margin;
+            const inward=doorSide==='west'
+              ?nextX-halfX < -roomWidth/2+clearance && nextX+halfX > -roomWidth/2
+              :nextX+halfX > roomWidth/2-clearance && nextX-halfX < roomWidth/2;
+            return along&&inward;
+          })();
           const overlaps=furnitureMeshes.some(other=>{
             if(other===movingFurniture)return false;
             const ow=Number(other.userData.width)||1,od=Number(other.userData.depth)||1;
@@ -559,7 +578,7 @@ function Scene({ view, styleMode, surfaceMode, lightingMode, ceiling, planLines,
             const ohz=(Math.abs(Math.sin(oa))*ow+Math.abs(Math.cos(oa))*od)/2;
             return Math.abs(nextX-other.position.x)<halfX+ohx-.04&&Math.abs(nextZ-other.position.z)<halfZ+ohz-.04;
           });
-          if(!overlaps){movingFurniture.position.x=nextX;movingFurniture.position.z=nextZ;}
+          if(!overlaps&&!doorBlocked){movingFurniture.position.x=nextX;movingFurniture.position.z=nextZ;}
         }return;
       }
       if (!dragging) return;
