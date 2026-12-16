@@ -77,7 +77,7 @@ function furnitureDistance(a:FurnitureItem,b:FurnitureItem){
   }
   return minimum;
 }
-const DEFAULT_PLAN_BOUNDS:PlanBounds={left:.04,right:.96,top:.04,bottom:.96};
+const DEFAULT_PLAN_BOUNDS:PlanBounds={left:0,right:1,top:0,bottom:1};
 
 function buildAutomaticRooms(analysis:PlanAnalysis,roomWidth:number,roomDepth:number,bounds:PlanBounds):RoomZone[]{
   const spanX=Math.max(.2,bounds.right-bounds.left),spanZ=Math.max(.2,bounds.bottom-bounds.top);
@@ -468,10 +468,13 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
         addWall(thick,wallH-2.1,openingWidth,x,(wallH+2.1)/2,-roomDepth/2+(near+far)/2);
       }
     };
-    addHorizontalOpeningWall(-roomDepth/2,'north');
-    addVerticalOpeningWall(-roomWidth/2,'west');
-    addVerticalOpeningWall(roomWidth/2,'east');
-    addHorizontalOpeningWall(roomDepth/2,'south');
+    // Do not invent a rectangular perimeter when a source plan is present.
+    if (!planLines.length) {
+      addHorizontalOpeningWall(-roomDepth/2,'north');
+      addVerticalOpeningWall(-roomWidth/2,'west');
+      addVerticalOpeningWall(roomWidth/2,'east');
+      addHorizontalOpeningWall(roomDepth/2,'south');
+    }
     // Add visible architectural details to the configured outer-wall openings.
     const frameMat=new THREE.MeshStandardMaterial({color:'#f7f3ec',roughness:.58});
     const glassMat=new THREE.MeshPhysicalMaterial({color:'#b9dce8',transparent:true,opacity:.34,roughness:.12,metalness:.08,side:THREE.DoubleSide});
@@ -560,7 +563,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
         }
       }
     };
-    (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
+    if (!planLines.length) (['north','south','east','west'] as const).forEach(addOuterOpeningDetails);
     if (planLines.length) {
       // Convert approved normalized image segments into conceptual 3D partitions.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
@@ -611,11 +614,6 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
           addWall(.13,wallH,length,x,wallH/2,z);
         }
       }
-    } else {
-      // Starter layout when no candidate line has been approved.
-      addWall(0.13, wallH, 3.2, -1.25, wallH/2, -2.35);
-      addWall(3.1, wallH, 0.13, 1.55, wallH/2, 0.1);
-      addWall(0.13, wallH, 2.2, 2.8, wallH/2, 2.9);
     }
 
     if (styleMode === 'furnished') {
@@ -1636,7 +1634,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);setAnalysis(result);setApprovedLineIndexes([]);setRestoredLines([]);setRooms(autoRooms);setNotice(autoRooms.length?'AI 已辨識 '+autoRooms.length+' 個房間區域；模型仍需以實際家配圖核對。':'AI 未能可靠辨識房間，沒有自動捏造 3D 格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
+        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const nextDepth=Math.max(2,Math.min(40,10*image.naturalHeight/image.naturalWidth));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds({left:0,right:1,top:0,bottom:1});setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1670,15 +1668,16 @@ export default function App() {
     image.onload = async () => {
       try {
         const result = await analyzePlanImageAI(image,setNotice);
-        const autoRooms=buildAutomaticRooms(result,roomWidth,roomDepth,planBounds);
+        const nextDepth=Math.max(2,Math.min(40,10*image.naturalHeight/image.naturalWidth));
+        setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds({left:0,right:1,top:0,bottom:1});
         setAnalysis(result);
-        setApprovedLineIndexes([]);
-        setRooms(autoRooms);
+        setApprovedLineIndexes(result.lines.map((_,index)=>index));
+        setRooms([]);
         setFurnitureItems([]);
-        setSelectedRoomId(autoRooms[0]?.id??'');
-        setNotice(autoRooms.length
-          ? 'AI 格局辨識完成：找到 '+autoRooms.length+' 個房間區域，並分析 '+result.lines.length+' 組牆線候選。'
-          : 'AI 已完成影像分析，但未辨識出可信房間；不會憑空猜測格局。');
+        setSelectedRoomId('');
+        setNotice(result.lines.length
+          ? 'AI 已擷取 '+result.lines.length+' 段牆線並直接生成 3D；請檢查模型與原圖對齊情況。'
+          : 'AI 未擷取到可信牆線，沒有生成虛構格局。');
       } catch (error) {
         console.error('WANGJIN AI floor-plan analysis failed', error);
         setNotice('AI 格局辨識失敗：'+(error instanceof Error?error.message:'未知錯誤')+'。請稍後重試。');
