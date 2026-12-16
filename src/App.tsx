@@ -161,7 +161,7 @@ export default function App() {
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
 
   const exportProject=()=>{
-    const data={app:'WANGJIN AI HOME',version:'0.1.0',projectName,fileName,styleMode,view,ceiling,disclaimer:'示意模型，非施工圖或精準掃描重建。'};
+    const data={app:'WANGJIN AI HOME',version:'0.2.0',projectName,fileName,styleMode,view,ceiling,sourceImageSize:analysis?{width:analysis.width,height:analysis.height}:null,approvedWallLines:analysis?analysis.lines.filter((_,index)=>approvedLineIndexes.includes(index)):[],disclaimer:'概念牆體由影像線段候選投影，非施工圖或精準掃描重建。'};
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='wangjin-home-project.json';a.click();URL.revokeObjectURL(url);
     setNotice('專案設定 JSON 已匯出。');
@@ -191,6 +191,7 @@ export default function App() {
         </div>}
         {analysis&&<div className="line-editor">
           <div className="line-editor-head"><b>04 / 牆線採用設定</b><span>{approvedLineIndexes.length} / {analysis.lines.length} 已採用</span></div>
+          <div className="line-actions"><button onClick={()=>setApprovedLineIndexes(analysis.lines.map((_,index)=>index))}>全選</button><button onClick={()=>setApprovedLineIndexes([])}>全部取消</button></div>
           <p>勾選的線段會投影成 3D 概念牆體；可取消勾選排除誤判。</p>
           <div className="line-list">{analysis.lines.map((line,index)=><label className="line-item" key={index}>
             <input type="checkbox" checked={approvedLineIndexes.includes(index)} onChange={e=>setApprovedLineIndexes(current=>e.target.checked?[...current,index]:current.filter(value=>value!==index))}/>
