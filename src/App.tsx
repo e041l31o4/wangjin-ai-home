@@ -134,9 +134,9 @@ export default function App() {
         setNotice('本機分析完成：找到 ' + result.lines.length + ' 組線條候選。3D 牆體仍需下一階段校正後才會依圖生成。');
       } catch {
         setNotice('圖片已載入，但線條分析失敗；請嘗試較清晰的圖片。');
-      } finally { setAnalyzing(false); URL.revokeObjectURL(url); }
+      } finally { setAnalyzing(false); }
     };
-    image.onerror = () => { setAnalyzing(false); setNotice('圖片讀取失敗，請重新上傳。'); URL.revokeObjectURL(url); };
+    image.onerror = () => { setAnalyzing(false); setNotice('圖片讀取失敗，請重新上傳。'); };
     image.src = url;
   };
   useEffect(()=>()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);},[imageUrl]);
