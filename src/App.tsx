@@ -139,18 +139,46 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
       // Convert approved normalized image segments into conceptual 3D partitions.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
       const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
-      for (const line of planLines) {
+      // Merge duplicate / slightly overlapping detections before creating meshes.
+      // This reduces doubled wall faces while preserving real gaps in the source plan.
+      const normalized=planLines.map(line=>({
+        axis:line.axis,
+        position:line.position,
+        start:line.start,
+        end:line.end,
+      })).filter(line=>line.end>line.start);
+      const merged:{axis:'horizontal'|'vertical';position:number;start:number;end:number}[]=[];
+      for(const axis of ['horizontal','vertical'] as const){
+        const sorted=normalized.filter(line=>line.axis===axis).sort((a,b)=>a.position-b.position||a.start-b.start);
+        const groups:typeof sorted[]=[];
+        for(const line of sorted){
+          const group=groups.find(items=>Math.abs(items[0].position-line.position)<=.003);
+          if(group)group.push(line);else groups.push([line]);
+        }
+        for(const group of groups){
+          const position=group.reduce((sum,line)=>sum+line.position,0)/group.length;
+          const intervals=group.map(line=>({start:line.start,end:line.end})).sort((a,b)=>a.start-b.start);
+          for(const interval of intervals){
+            const previous=merged.filter(item=>item.axis===axis&&Math.abs(item.position-position)<=.003).at(-1);
+            if(previous&&interval.start<=previous.end+.004)previous.end=Math.max(previous.end,interval.end);
+            else merged.push({axis,position,start:interval.start,end:interval.end});
+          }
+        }
+      }
+      for (const line of merged) {
         if (line.axis === 'horizontal') {
+          if(line.position<planBounds.top||line.position>planBounds.bottom)continue;
           const start=mapX(line.start),end=mapX(line.end),position=mapZ(line.position);
           const length=(end-start)*roomWidth;
-          if(length<.12||line.position<planBounds.top||line.position>planBounds.bottom)continue;
+          if(length<.12)continue;
           const x=-roomWidth/2+(start+end)*.5*roomWidth;
           const z=-roomDepth/2+position*roomDepth;
           addWall(length,wallH,.13,x,wallH/2,z);
         } else {
+          if(line.position<planBounds.left||line.position>planBounds.right)continue;
           const start=mapZ(line.start),end=mapZ(line.end),position=mapX(line.position);
           const length=(end-start)*roomDepth;
-          if(length<.12||line.position<planBounds.left||line.position>planBounds.right)continue;
+          if(length<.12)continue;
           const x=-roomWidth/2+position*roomWidth;
           const z=-roomDepth/2+(start+end)*.5*roomDepth;
           addWall(.13,wallH,length,x,wallH/2,z);
