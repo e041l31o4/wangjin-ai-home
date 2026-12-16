@@ -1,5 +1,5 @@
 import { vectorize } from './floorplan-vectorize';
-import type { PlanAnalysis, PlanLine, PlanRoomCandidate } from './plan-analyzer';
+import type { PlanAnalysis, PlanLine, PlanOpeningCandidate, PlanRoomCandidate } from './plan-analyzer';
 
 const MODEL_URL = 'https://raw.githubusercontent.com/thatguywhodoestecheverysatnight/FloorPlanNet/main/web/public/models/floorplannet_lite.onnx';
 const MEAN = [0.485, 0.456, 0.406];
@@ -142,15 +142,53 @@ export async function analyzePlanImageAI(
     };
   });
 
+
+  // Preserve model-detected door/window components as reviewable opening candidates.
+  // The editor currently consumes axis-aligned candidates; rotated openings are
+  // skipped rather than being forced onto an incorrect wall.
+  const openingCandidates: PlanOpeningCandidate[] = geometry.openings.flatMap((opening): PlanOpeningCandidate[] => {
+    const angle = ((opening.angle % 180) + 180) % 180;
+    const isHorizontal = Math.min(angle, 180 - angle) <= 12;
+    const isVertical = Math.abs(angle - 90) <= 12;
+    if (!isHorizontal && !isVertical) return [];
+    const span = opening.width / Math.max(width, height);
+    if (span < 0.012 || span > 0.28) return [];
+    const score = Math.max(0.05, Math.min(0.99, span * 2.5)) * (opening.wall_id === null ? 0.65 : 1);
+    if (isHorizontal) {
+      const half = opening.width / (2 * width);
+      const center = opening.center[0] / width;
+      return [{
+        axis: 'horizontal',
+        position: opening.center[1] / height,
+        start: Math.max(0, center - half),
+        end: Math.min(1, center + half),
+        gap: Math.min(1, span),
+        score,
+        side: null,
+      }];
+    }
+    const half = opening.width / (2 * height);
+    const center = opening.center[1] / height;
+    return [{
+      axis: 'vertical',
+      position: opening.center[0] / width,
+      start: Math.max(0, center - half),
+      end: Math.min(1, center + half),
+      gap: Math.min(1, span),
+      score,
+      side: null,
+    }];
+  });
+
   const meanConfidence = confidenceSum / (width * height);
   return {
     width,
     height,
     lines,
     roomCandidates,
-    openingCandidates: [],
+    openingCandidates,
     confidence: meanConfidence > 0.82 ? 'high' : meanConfidence > 0.62 ? 'medium' : 'low',
     engine: 'semantic-ai',
-    note: '已使用 AI 分割遮罩進行輪廓向量化：牆線 ' + lines.length + ' 段、封閉房間 ' + roomCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
+    note: '已使用 AI 分割遮罩進行輪廓向量化：牆線 ' + lines.length + ' 段、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
   };
 }
