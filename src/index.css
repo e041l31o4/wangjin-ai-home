@@ -48,3 +48,5 @@
 .opening-panel input[type=range]{width:100%;accent-color:#315e78}
 .opening-panel label small{font-size:10px;color:#738094}
 .opening-panel>small{grid-column:1/-1;font-size:10px;line-height:1.5;color:#8995a5}
+
+.walk-pad{position:absolute;right:18px;bottom:64px;display:grid;gap:5px;justify-items:center;z-index:2}.walk-pad>div{display:flex;gap:5px}.walk-pad button{width:38px;height:38px;border:1px solid #ffffff;background:#ffffffd9;color:#34485f;border-radius:9px;font-size:18px;font-weight:700;box-shadow:0 2px 8px #25364a18;cursor:pointer;touch-action:manipulation}.walk-pad button:active{background:#dce8f4}@media(min-width:851px){.walk-pad{opacity:.72}}
