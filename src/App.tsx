@@ -250,7 +250,7 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
     if(styleMode==='furnished'){
       for(const item of furnitureItems){
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(item.width,item.height,item.depth),new THREE.MeshStandardMaterial({color:item.color,roughness:.78}));
-        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;scene.add(mesh);furnitureMeshes.push(mesh);
+        mesh.position.set(item.x,item.height/2,item.z);mesh.rotation.y=item.rotation*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.furnitureId=item.id;mesh.userData.width=item.width;mesh.userData.depth=item.depth;mesh.userData.rotation=item.rotation;scene.add(mesh);furnitureMeshes.push(mesh);
       }
     }
 
@@ -293,8 +293,22 @@ function Scene({ view, styleMode, surfaceMode, ceiling, planLines, rooms, furnit
       if(movingFurniture){
         pointerPosition(e);const point=new THREE.Vector3();
         if(raycaster.ray.intersectPlane(dragPlane,point)){
-          movingFurniture.position.x=THREE.MathUtils.clamp(point.x+furnitureOffset.x,-roomWidth/2+(Number(movingFurniture.userData.width)||1)/2,roomWidth/2-(Number(movingFurniture.userData.width)||1)/2);
-          movingFurniture.position.z=THREE.MathUtils.clamp(point.z+furnitureOffset.z,-roomDepth/2+(Number(movingFurniture.userData.depth)||1)/2,roomDepth/2-(Number(movingFurniture.userData.depth)||1)/2);
+          const width=Number(movingFurniture.userData.width)||1,depth=Number(movingFurniture.userData.depth)||1;
+          const angle=Number(movingFurniture.userData.rotation||0)*Math.PI/180;
+          const halfX=(Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth)/2;
+          const halfZ=(Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*depth)/2;
+          const snap=(value:number)=>Math.round(value/.1)*.1;
+          const nextX=THREE.MathUtils.clamp(snap(point.x+furnitureOffset.x),-roomWidth/2+halfX,roomWidth/2-halfX);
+          const nextZ=THREE.MathUtils.clamp(snap(point.z+furnitureOffset.z),-roomDepth/2+halfZ,roomDepth/2-halfZ);
+          const overlaps=furnitureMeshes.some(other=>{
+            if(other===movingFurniture)return false;
+            const ow=Number(other.userData.width)||1,od=Number(other.userData.depth)||1;
+            const oa=Number(other.userData.rotation||0)*Math.PI/180;
+            const ohx=(Math.abs(Math.cos(oa))*ow+Math.abs(Math.sin(oa))*od)/2;
+            const ohz=(Math.abs(Math.sin(oa))*ow+Math.abs(Math.cos(oa))*od)/2;
+            return Math.abs(nextX-other.position.x)<halfX+ohx-.04&&Math.abs(nextZ-other.position.z)<halfZ+ohz-.04;
+          });
+          if(!overlaps){movingFurniture.position.x=nextX;movingFurniture.position.z=nextZ;}
         }return;
       }
       if (!dragging) return;
