@@ -253,7 +253,7 @@ function Scene({ view, styleMode, ceiling, planLines, rooms, furnitureItems, foc
     let raf=0; const animate=()=>{raf=requestAnimationFrame(animate);renderer.render(scene,camera);}; animate();
     api.current={camera,renderer,scene}; onReady?.();
     return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener('keydown',keys); renderer.domElement.removeEventListener('pointerdown',down); renderer.domElement.removeEventListener('pointermove',move); renderer.domElement.removeEventListener('pointerup',up); renderer.domElement.removeEventListener('pointercancel',up); renderer.domElement.removeEventListener('wheel',wheel); renderer.dispose(); scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose(); const m=o.material; if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}}); if(el.contains(renderer.domElement))el.removeChild(renderer.domElement); };
-  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, focusRoom]);
+  }, [view, styleMode, ceiling, planLines, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, onReady, rooms, furnitureItems, focusRoom]);
 
   return <div className="scene-host" ref={host} />;
 }
