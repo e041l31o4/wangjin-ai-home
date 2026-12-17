@@ -101,9 +101,10 @@ export async function analyzePlanImageAI(
   const session = await getSession();
 
   const source = cropPlanContent(image);
-  // Higher working resolution retains thin interior walls and narrow room links.
-  // Content is cropped first so this does not waste pixels on brochure whitespace.
-  const maxSide = 768;
+  // The shipped lite checkpoint was trained/evaluated at a 512px long side.
+  // Running it at 768px is an unsupported scale shift and can make its pixel
+  // classes less reliable. Keep inference at the model's documented scale.
+  const maxSide = 512;
   const scale = maxSide / Math.max(source.width, source.height);
   const width = Math.max(1, Math.round(source.width * scale));
   const height = Math.max(1, Math.round(source.height * scale));
@@ -283,6 +284,10 @@ export async function analyzePlanImageAI(
     : { ...opening, position: source.left + opening.position * source.normWidth, start: source.top + opening.start * source.normHeight, end: source.top + opening.end * source.normHeight });
 
   const meanConfidence = confidenceSum / (width * height);
+  // Softmax confidence measures certainty within this model's synthetic domain;
+  // it is not a calibrated probability that a Taiwanese marketing floorplan is
+  // correctly understood. Never surface it as high-confidence recognition.
+  const calibratedConfidence: PlanAnalysis['confidence'] = 'low';
   return {
     width: Math.max(1, Math.round(image.naturalWidth * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
     height: Math.max(1, Math.round(image.naturalHeight * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
@@ -290,8 +295,8 @@ export async function analyzePlanImageAI(
     wallSegments,
     roomCandidates,
     openingCandidates,
-    confidence: meanConfidence > 0.82 ? 'high' : meanConfidence > 0.62 ? 'medium' : 'low',
+    confidence: calibratedConfidence,
     engine: 'semantic-ai',
-    note: '已先裁切圖面留白，再以 768px AI 分割並向量化：牆線 ' + wallSegments.length + ' 段（含斜向牆）、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。3D 只投影實際擷取到的牆線，不再用預設矩形外牆或房間方框補格局。門窗目前只列為候選，不保證自動切穿牆體。模型以合成平面圖訓練，真實家配圖仍可能需要校正。',
+    note: '已先裁切圖面留白，再以模型原生 512px 尺度分割並向量化：牆線 ' + wallSegments.length + ' 段（含斜向牆）、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。注意：這是合成平面圖模型，softmax 信心不代表真實家配圖辨識正確；目前結果只屬候選幾何，尚未通過台灣建案家配圖驗證。',
   };
 }
