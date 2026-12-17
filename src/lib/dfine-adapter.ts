@@ -174,7 +174,40 @@ export function parseDfineDetections(
   // Join only near-collinear fragments with a small gap; never bridge room-sized
   // distances or merge parallel walls that are visibly separate.
   result.wallSegments = mergeDfineWallFragments(result.wallSegments);
+  result.openingCandidates = attachDfineOpeningsToWalls(result.openingCandidates, result.wallSegments);
   return result;
+}
+
+/**
+ * Align detected doors/windows to a parallel wall run. Unhosted openings remain
+ * reviewable but are explicitly marked so downstream 3D code cannot silently
+ * treat an arbitrary detector box as a valid wall cut-out.
+ */
+export function attachDfineOpeningsToWalls(
+  openings: PlanOpeningCandidate[],
+  walls: PlanWallSegment[],
+): PlanOpeningCandidate[] {
+  return openings.map(opening => {
+    const horizontal = opening.axis === 'horizontal';
+    let best: { index: number; position: number; distance: number } | null = null;
+    walls.forEach((wall, index) => {
+      const wallHorizontal = Math.abs(wall.y2 - wall.y1) <= Math.abs(wall.x2 - wall.x1);
+      if (wallHorizontal !== horizontal) return;
+      const position = horizontal ? (wall.y1 + wall.y2) / 2 : (wall.x1 + wall.x2) / 2;
+      const wallStart = horizontal ? Math.min(wall.x1, wall.x2) : Math.min(wall.y1, wall.y2);
+      const wallEnd = horizontal ? Math.max(wall.x1, wall.x2) : Math.max(wall.y1, wall.y2);
+      const overlap = Math.max(0, Math.min(opening.end, wallEnd) - Math.max(opening.start, wallStart));
+      const intervalGap = Math.max(0, Math.max(wallStart - opening.end, opening.start - wallEnd));
+      const distance = Math.abs(position - opening.position);
+      const lineTolerance = Math.max(0.006, Math.min(0.025, wall.thickness * 2.5));
+      const intervalTolerance = Math.max(0.008, opening.gap * 0.25);
+      if (distance > lineTolerance || (overlap < opening.gap * 0.2 && intervalGap > intervalTolerance)) return;
+      if (!best || distance < best.distance) best = { index, position, distance };
+    });
+    return best
+      ? { ...opening, position: best.position, hosted: true, hostWallIndex: best.index }
+      : { ...opening, hosted: false };
+  });
 }
 
 /**
