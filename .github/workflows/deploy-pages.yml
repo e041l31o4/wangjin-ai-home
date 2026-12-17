@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -20,6 +21,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Download latest successful D-FINE model artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: validate-floorplan-dfine.yml
+          workflow_conclusion: success
+          branch: main
+          name: floorplan-dfine-validation
+          path: dfine-validation
+          search_artifacts: true
+          if_no_artifact_found: fail
+      - name: Install D-FINE ONNX models
+        run: |
+          mkdir -p public/models/dfine
+          cp dfine-validation/onnx/str.onnx public/models/dfine/str.onnx
+          cp dfine-validation/onnx/spa.onnx public/models/dfine/spa.onnx
+          cp dfine-validation/onnx/obj.onnx public/models/dfine/obj.onnx
+          ls -lh public/models/dfine
+          test -s public/models/dfine/str.onnx
+          test -s public/models/dfine/spa.onnx
+          test -s public/models/dfine/obj.onnx
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
