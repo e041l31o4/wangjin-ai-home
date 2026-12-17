@@ -155,6 +155,7 @@ export async function analyzePlanImageDfine(
   });
 
   const roomCandidates = parsed.spaces.map(space => ({
+    label: space.label,
     x: space.x,
     y: space.y,
     width: space.width,
