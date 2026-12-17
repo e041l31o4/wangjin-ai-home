@@ -1849,8 +1849,8 @@ export default function App() {
             </div>)}
           </div>
           <div className="room-candidate-panel opening-candidate-panel">
-            <b>疑似門窗開口（需人工確認）</b>
-            <small>比對同一直線上的牆線中斷位置。家具、圖面留白或掃描缺損也可能形成間隙；僅提供候選，不會自動修改模型。</small>
+            <b>門窗辨識結果（成功對位者自動套用）</b>
+            <small>已成功對位到牆體的門窗會直接切入 3D；無法確認牆體位置的候選不會擅自切牆，避免生成錯誤洞口。</small>
             {analysis.openingCandidates.length===0?<small>目前沒有足夠特徵的開口候選，可在下方手動設定門窗。</small>:analysis.openingCandidates.map((candidate,index)=>{
               const horizontal=candidate.axis==='horizontal';
               const min=horizontal?planBounds.left:planBounds.top,max=horizontal?planBounds.right:planBounds.bottom;
@@ -1863,11 +1863,11 @@ export default function App() {
               const widthLabel=openingSize.toFixed(2)+' m（估算）';
               const candidateKind=candidate.kind;
               return <div className="room-candidate opening-candidate" key={index}>
-                <span>候選 {index+1} · {candidateKind==='door'?'AI 判定：門':candidateKind==='window'?'AI 判定：窗':'類型未確認'} · {side?({north:'北側',south:'南側',east:'東側',west:'西側'}[side]):'室內牆線'} · {widthLabel}</span>
-                {canApply?<div className="opening-candidate-actions">
+                <span>候選 {index+1} · {candidateKind==='door'?'AI 判定：門':candidateKind==='window'?'AI 判定：窗':'類型未確認'} · {candidate.hosted?'已對位牆體':(side?({north:'北側',south:'南側',east:'東側',west:'西側'}[side]):'室內牆線')} · {widthLabel}</span>
+                {candidate.hosted?<small>已對位至牆段 {(candidate.hostWallIndex??0)+1}，3D 模型已自動保留此開口。</small>:canApply?<div className="opening-candidate-actions">
                   {(!candidateKind||candidateKind==='door')&&<button type="button" disabled={side===doorSide||openingSize<.35} onClick={()=>{setDoorSide(side!);setDoorOffset(Math.max(.1,Math.min(.9,offset)));setDoorWidth(Math.max(.6,Math.min(2,openingSize)));setNotice('已將門候選位置套用為外牆入口門，請在 3D 畫面確認。');}}>套用入口門</button>}
                   {(!candidateKind||candidateKind==='window')&&<button type="button" disabled={side===windowSide||openingSize<.45} onClick={()=>{setWindowSide(side!);setWindowOffset(Math.max(.1,Math.min(.9,offset)));setWindowWidth(Math.max(.5,Math.min(3,openingSize)));setNotice('已將窗戶候選位置套用為外牆窗戶，請在 3D 畫面確認。');}}>套用窗戶</button>}
-                </div>:<small>此候選不在外牆邊緣；目前外牆設定器無法自動放置室內門洞。</small>}
+                </div>:<small>未找到可信的對應牆體，尚未切割 3D 牆面，以避免錯誤洞口。</small>}
               </div>;
             })}
           </div>
