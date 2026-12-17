@@ -135,7 +135,7 @@ async function deletePlanImage():Promise<void>{const db=await openImageDb();awai
 
 type CameraPreset='perspective'|'front'|'side'|'top';
 
-function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceiling, planLines, wallSegments, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; cameraPreset: CameraPreset; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; wallSegments: PlanWallSegment[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
+function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceiling, planLines, wallSegments, openingCandidates, rooms, furnitureItems, focusRoom, roomWidth, roomDepth, doorSide, doorOffset, doorWidth, windowSide, windowOffset, windowWidth, planBounds, onReady, onFurnitureMove }: { view: ViewMode; cameraPreset: CameraPreset; styleMode: StyleMode; surfaceMode: SurfaceMode; lightingMode: LightingMode; ceiling: boolean; planLines: PlanLine[]; wallSegments: PlanWallSegment[]; openingCandidates: PlanOpeningCandidate[]; rooms: RoomZone[]; furnitureItems: FurnitureItem[]; onFurnitureMove: (id:string,x:number,z:number)=>void; focusRoom: RoomZone | null; roomWidth: number; roomDepth: number; doorSide: string; doorOffset: number; doorWidth: number; windowSide: string; windowOffset: number; windowWidth: number; planBounds:PlanBounds; onReady?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const furnitureMoveRef=useRef(onFurnitureMove);
@@ -610,7 +610,17 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       // Render the complete vector wall graph, retaining diagonal and angled walls.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
       const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
-      for(const segment of wallSegments){
+      const addWallPiece=(x1:number,z1:number,x2:number,z2:number,baseY=0,height=wallH)=>{
+        const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
+        if(length<.035||height<.05)return;
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(length,height,.13),wallMat);
+        mesh.position.set((x1+x2)/2,baseY+height/2,(z1+z2)/2);
+        mesh.rotation.y=Math.atan2(-dz,dx);
+        mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+      };
+      const openingGlass=new THREE.MeshPhysicalMaterial({color:'#b9dce8',transparent:true,opacity:.48,roughness:.12,metalness:.04,side:THREE.DoubleSide});
+      for(let segmentIndex=0;segmentIndex<wallSegments.length;segmentIndex++){
+        const segment=wallSegments[segmentIndex];
         const x1=-roomWidth/2+mapX(segment.x1)*roomWidth;
         const x2=-roomWidth/2+mapX(segment.x2)*roomWidth;
         const z1=-roomDepth/2+mapZ(segment.y1)*roomDepth;
@@ -621,10 +631,44 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
           segment.thickness/Math.max(planBounds.right-planBounds.left,planBounds.bottom-planBounds.top,1e-6)*roomWidth,
           .065,.22
         );
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry(length,wallH,thickness),wallMat);
-        mesh.position.set((x1+x2)/2,wallH/2,(z1+z2)/2);
-        mesh.rotation.y=Math.atan2(-dz,dx);
-        mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+        const horizontal=Math.abs(segment.y2-segment.y1)<=Math.abs(segment.x2-segment.x1);
+        const sourceStart=horizontal?Math.min(segment.x1,segment.x2):Math.min(segment.y1,segment.y2);
+        const sourceEnd=horizontal?Math.max(segment.x1,segment.x2):Math.max(segment.y1,segment.y2);
+        const cuts=openingCandidates
+          .filter(candidate=>candidate.hosted===true&&candidate.hostWallIndex===segmentIndex&&candidate.axis===(horizontal?'horizontal':'vertical'))
+          .map(candidate=>({
+            start:THREE.MathUtils.clamp((candidate.start-sourceStart)/Math.max(1e-6,sourceEnd-sourceStart),0,1),
+            end:THREE.MathUtils.clamp((candidate.end-sourceStart)/Math.max(1e-6,sourceEnd-sourceStart),0,1),
+            kind:candidate.kind??'door' as 'door'|'window',
+          }))
+          .filter(cut=>cut.end-cut.start>.015)
+          .sort((a,b)=>a.start-b.start);
+        const pointAt=(t:number)=>({x:x1+dx*t,z:z1+dz*t});
+        const addRange=(start:number,end:number,baseY=0,height=wallH)=>{
+          if(end-start<.004)return;
+          const a=pointAt(start),b=pointAt(end);
+          addWallPiece(a.x,a.z,b.x,b.z,baseY,height);
+        };
+        let cursor=0;
+        for(const cut of cuts){
+          const start=Math.max(cursor,cut.start),end=Math.max(start,cut.end);
+          if(start-cursor>.004)addRange(cursor,start);
+          if(end-start>.004){
+            if(cut.kind==='window'){
+              addRange(start,end,0,.9);
+              addRange(start,end,2.1,Math.max(.05,wallH-2.1));
+              const a=pointAt(start),b=pointAt(end),center={x:(a.x+b.x)/2,z:(a.z+b.z)/2};
+              const pane=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b.x-a.x,b.z-a.z),1.05,.035),openingGlass);
+              pane.position.set(center.x,1.48,center.z);
+              pane.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x);
+              pane.castShadow=false;scene.add(pane);
+            }else{
+              addRange(start,end,2.1,Math.max(.05,wallH-2.1));
+            }
+          }
+          cursor=Math.max(cursor,end);
+        }
+        if(cursor<1)addRange(cursor,1);
       }
     } else if (planLines.length) {
       // Backward-compatible renderer for older heuristic analyses.
@@ -1957,7 +2001,7 @@ export default function App() {
           {view==='dollhouse'&&<div className="camera-presets" aria-label="快速切換觀看角度"><button className={cameraPreset==='perspective'?'active':''} onClick={()=>setCameraPreset('perspective')}>斜角</button><button className={cameraPreset==='front'?'active':''} onClick={()=>setCameraPreset('front')}>正面</button><button className={cameraPreset==='side'?'active':''} onClick={()=>setCameraPreset('side')}>側面</button><button className={cameraPreset==='top'?'active':''} onClick={()=>setCameraPreset('top')}>俯視</button></div>}<button className="icon-btn" title="重設視角" onClick={()=>{setView('dollhouse');setCameraPreset('perspective');}}><RotateCcw size={17}/></button>
         </div>
         <div className="viewer">
-          <Scene view={view} cameraPreset={cameraPreset} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} wallSegments={analysis?.wallSegments??[]} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
+          <Scene view={view} cameraPreset={cameraPreset} styleMode={styleMode} surfaceMode={surfaceMode} lightingMode={lightingMode} ceiling={ceiling} planLines={activeLines} wallSegments={analysis?.wallSegments??[]} openingCandidates={analysis?.openingCandidates??[]} rooms={rooms} furnitureItems={furnitureItems} onFurnitureMove={moveFurniture} focusRoom={focusRoom} roomWidth={roomWidth} roomDepth={roomDepth} doorSide={doorSide} doorOffset={doorOffset} doorWidth={doorWidth} windowSide={windowSide} windowOffset={windowOffset} windowWidth={windowWidth} planBounds={planBounds}/>
           <div className="viewer-label"><span className="live-dot"/> 3D 即時預覽 <span className="draft-tag">概念示意</span></div>
           <div className="viewer-hint">{view==='dollhouse'?<><MousePointer2 size={14}/> 拖曳家具可直接移動 · 拖曳空白處旋轉 · 滾輪縮放</>:<>拖曳畫面環視 · W A S D / 方向鍵移動 · 手機可滑動畫面</>}</div>
           {view==='walk'&&<div className="walk-pad" aria-label="手機漫遊方向控制">
