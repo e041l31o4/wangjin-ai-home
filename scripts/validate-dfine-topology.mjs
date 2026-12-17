@@ -5,7 +5,7 @@ import { reconstructDfineRoomCandidates } from '../src/lib/dfine-topology.ts';
 const imagePath = process.argv[2] ?? 'dfine-validation/example_01.png';
 const outputPath = process.argv[3] ?? 'dfine-validation/topology.json';
 const image = await readFile(imagePath);
-if (image.toString('ascii', 1, 4) !== 'PNG ') throw new Error('Validation image is not a PNG');
+if (image.toString('ascii', 1, 4) !== 'PNG') throw new Error('Validation image is not a PNG');
 const pageWidth = image.readUInt32BE(16);
 const pageHeight = image.readUInt32BE(20);
 
