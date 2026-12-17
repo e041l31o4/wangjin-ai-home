@@ -649,7 +649,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
         const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
         if(length<.08)continue;
         const thickness=THREE.MathUtils.clamp(
-          segment.thickness/Math.max(planBounds.right-planBounds.left,planBounds.bottom-planBounds.top,1e-6)*roomWidth,
+          segment.thickness/Math.max(planBounds.right-planBounds.left,1e-6)*roomWidth,
           .065,.22
         );
         const horizontal=Math.abs(segment.y2-segment.y1)<=Math.abs(segment.x2-segment.x1);
