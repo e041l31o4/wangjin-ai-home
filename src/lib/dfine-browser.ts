@@ -130,7 +130,7 @@ export async function analyzePlanImageDfine(
   onProgress?.('整合牆體、門窗、空間與設備辨識結果…');
   const parsed = parseDfineDetections(allDetections, image.naturalWidth, image.naturalHeight);
   const wallSegments = parsed.wallSegments;
-  const lines: PlanLine[] = wallSegments.flatMap(wall => {
+  const lines: PlanLine[] = wallSegments.flatMap<PlanLine>(wall => {
     const dx = Math.abs(wall.x2 - wall.x1);
     const dy = Math.abs(wall.y2 - wall.y1);
     if (dx >= dy && dx > 0.008) {
