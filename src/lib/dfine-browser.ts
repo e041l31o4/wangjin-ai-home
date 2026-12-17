@@ -27,7 +27,10 @@ function configureRuntime() {
     mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', base).href,
     wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
   };
+  // Run WASM inference in ONNX Runtime's proxy worker so large models do not
+  // block the React/UI thread while downloading or executing.
   ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = true;
   runtimeConfigured = true;
 }
 
@@ -75,23 +78,38 @@ async function downloadModelBytes(name: ModelName, onProgress?: (message: string
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
+  const preallocated = total > 0 ? new Uint8Array(total) : undefined;
   let received = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     if (value) {
-      chunks.push(value);
+      if (preallocated && received + value.byteLength <= preallocated.byteLength) {
+        preallocated.set(value, received);
+      } else {
+        chunks.push(value);
+      }
       received += value.byteLength;
       const loaded = (received / 1024 / 1024).toFixed(1);
       const progress = total ? `（${Math.min(100, Math.round(received / total * 100))}% · ${loaded}/${(total / 1024 / 1024).toFixed(1)} MB）` : `（已下載 ${loaded} MB）`;
       onProgress?.(`正在下載 D-FINE ${name.toUpperCase()} 模型 ${progress}`);
     }
   }
-  const bytes = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
+  let bytes: Uint8Array;
+  if (preallocated && received === preallocated.byteLength && chunks.length === 0) {
+    bytes = preallocated;
+  } else {
+    bytes = new Uint8Array(received);
+    let offset = 0;
+    if (preallocated) {
+      const copied = Math.min(received, preallocated.byteLength);
+      bytes.set(preallocated.subarray(0, copied), 0);
+      offset = copied;
+    }
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
   }
   onProgress?.(`D-FINE ${name.toUpperCase()} 下載完成，正在載入模型…`);
   return bytes;
