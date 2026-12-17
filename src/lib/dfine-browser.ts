@@ -3,7 +3,7 @@ import { createDfineTiles, mergeDfineTileDetections, type DfineTileDetection } f
 import { parseDfineDetections } from './dfine-adapter';
 import type { PlanAnalysis, PlanLine } from './plan-analyzer';
 
-const MODEL_INPUT = 640;
+const MODEL_INPUT = 1920;
 const MODEL_NAMES = ['str', 'spa', 'obj'] as const;
 type ModelName = typeof MODEL_NAMES[number];
 
