@@ -52,7 +52,10 @@ function boxOverlapRatio(
     Math.min(a.y + a.height / 2, b.y + b.height / 2) -
     Math.max(a.y - a.height / 2, b.y - b.height / 2));
   const intersection = intersectionWidth * intersectionHeight;
-  return intersection / Math.max(1e-6, Math.min(a.width * a.height, b.width * b.height));
+  const union = a.width * a.height + b.width * b.height - intersection;
+  // IoU prevents a tiny wall-gap fragment inside a large semantic room box
+  // from inheriting that room's label merely because it is fully contained.
+  return intersection / Math.max(1e-6, union);
 }
 
 /**
@@ -169,7 +172,7 @@ export function reconstructDfineRoomCandidates(
     };
     const semanticMatch = spaces
       .map(space => ({ space, overlap: boxOverlapRatio(box, space) }))
-      .filter(item => item.overlap > 0.25)
+      .filter(item => item.overlap > 0.18)
       .sort((a, b) => b.overlap * b.space.score - a.overlap * a.space.score)[0]?.space;
     return [{
       ...box,
