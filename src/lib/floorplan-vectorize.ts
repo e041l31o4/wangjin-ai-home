@@ -8,7 +8,7 @@
  * Pure TypeScript, no OpenCV.js (saves ~8 MB of WASM). Tolerances scale with
  * the median wall thickness, like the Python reference.
  */
-import { DOOR, Geometry, Opening, Pt, ROOM, Room, WALL, WINDOW, Wall } from "./floorplan-types";
+import { DOOR, Geometry, Opening, Pt, ROOM, Room, WALL, WINDOW, Wall } from "./floorplan-types.ts";
 
 export interface VectorizeConfig {
   minRoomArea: number;
