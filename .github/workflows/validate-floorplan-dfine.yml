@@ -74,9 +74,9 @@ jobs:
           mkdir -p dfine-validation/onnx
           for MODEL in str spa obj; do
             echo "=== Exporting $MODEL to ONNX ==="
-            python scripts/export_dfine_onnx.py \\
-              --dfine-root /tmp/D-FINE \\
-              --model-dir "/tmp/floorplan-models/$MODEL" \\
+            python scripts/export_dfine_onnx.py \
+              --dfine-root /tmp/D-FINE \
+              --model-dir "/tmp/floorplan-models/$MODEL" \
               --output "$GITHUB_WORKSPACE/dfine-validation/onnx/$MODEL.onnx"
           done
 
