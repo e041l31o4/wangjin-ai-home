@@ -59,10 +59,10 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/dfine-preview.log 2>&1 &
           echo $! > /tmp/dfine-vite.pid
           for attempt in $(seq 1 45); do
-            if curl --fail --silent http://127.0.0.1:4173/dfine-smoke.html >/dev/null; then break; fi
+            if curl --fail --silent http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html >/dev/null; then break; fi
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:4173/dfine-smoke.html >/dev/null
+          curl --fail --silent http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html >/dev/null
           curl --fail --silent --output /tmp/dfine-runtime.wasm http://127.0.0.1:4173/wangjin-ai-home/ort/ort-wasm-simd.jsep.wasm
           test "$(head -c 4 /tmp/dfine-runtime.wasm | od -An -tx1 | tr -d ' \n')" = '0061736d'
           npx playwright test tests/dfine-browser.spec.mjs --reporter=line
