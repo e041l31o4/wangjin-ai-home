@@ -106,15 +106,36 @@ function derivePlanBounds(analysis:PlanAnalysis):PlanBounds{
 
 function buildAutomaticRooms(analysis:PlanAnalysis,roomWidth:number,roomDepth:number,bounds:PlanBounds):RoomZone[]{
   const spanX=Math.max(.2,bounds.right-bounds.left),spanZ=Math.max(.2,bounds.bottom-bounds.top);
+  const labelNames:Record<string,string>={
+    living:'客廳',bedroom:'臥室',kitchen:'廚房',bathroom:'衛浴',
+    balcony:'陽台',entry:'玄關',closet:'收納室',corridor:'走道',
+    dining:'餐廳',utility:'工作陽台',storage:'儲藏室',
+    multipurpose:'多功能室',outdoor_unit:'設備陽台',stairs:'樓梯',
+    elevator:'電梯',elevator_hall:'電梯廳',outdoor:'戶外空間',
+    room_generic:'空間',
+  };
   const candidates=analysis.roomCandidates
-    .filter(candidate=>candidate.score>=.035&&candidate.width>=.10&&candidate.height>=.10)
+    .filter(candidate=>candidate.score>=.3&&candidate.width>=.045&&candidate.height>=.045)
+    .sort((a,b)=>b.score-a.score)
+    .filter((candidate,index,all)=>{
+      const area=Math.max(.000001,candidate.width*candidate.height);
+      return !all.slice(0,index).some(existing=>{
+        const overlapWidth=Math.max(0,Math.min(candidate.x+candidate.width/2,existing.x+existing.width/2)-Math.max(candidate.x-candidate.width/2,existing.x-existing.width/2));
+        const overlapHeight=Math.max(0,Math.min(candidate.y+candidate.height/2,existing.y+existing.height/2)-Math.max(candidate.y-candidate.height/2,existing.y-existing.height/2));
+        const overlap=overlapWidth*overlapHeight;
+        const smaller=Math.min(area,Math.max(.000001,existing.width*existing.height));
+        const union=area+existing.width*existing.height-overlap;
+        return overlap/smaller>.86||overlap/Math.max(.000001,union)>.72;
+      });
+    })
     .slice(0,12);
   return candidates.map((candidate,index)=>{
     const width=Math.max(.8,Math.min(roomWidth*.98,candidate.width/spanX*roomWidth));
     const depth=Math.max(.8,Math.min(roomDepth*.98,candidate.height/spanZ*roomDepth));
     const centerX=(candidate.x-bounds.left)/spanX,centerZ=(candidate.y-bounds.top)/spanZ;
+    const name=labelNames[candidate.label??'']??('自動辨識空間 '+(index+1));
     return {
-      id:crypto.randomUUID(),name:'自動辨識區域 '+(index+1),
+      id:crypto.randomUUID(),name,type:inferRoomType(name),
       x:Math.max(-roomWidth/2+width/2,Math.min(roomWidth/2-width/2,(centerX-.5)*roomWidth)),
       z:Math.max(-roomDepth/2+depth/2,Math.min(roomDepth/2-depth/2,(centerZ-.5)*roomDepth)),
       width,depth,
@@ -1705,7 +1726,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageDfine(image,setNotice);if(cancelled)return;const bounds=derivePlanBounds(result);const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
+        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageDfine(image,setNotice);if(cancelled)return;const bounds=derivePlanBounds(result);const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms(buildAutomaticRooms(result,10,nextDepth,bounds));setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線，並自動配置 '+result.roomCandidates.length+' 個空間候選；未辨識部分不會補造牆體。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1744,7 +1765,7 @@ export default function App() {
         setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);
         setAnalysis(result);
         setApprovedLineIndexes(result.lines.map((_,index)=>index));
-        setRooms([]);
+        setRooms(buildAutomaticRooms(result,10,nextDepth,bounds));
         setFurnitureItems([]);
         setSelectedRoomId('');
         setNotice(result.lines.length
