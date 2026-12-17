@@ -41,6 +41,7 @@ const result = {
     width: room.width,
     height: room.height,
     vertices: room.polygon?.length ?? 0,
+    polygon: room.polygon ?? [],
   })),
 };
 await writeFile(outputPath, JSON.stringify(result, null, 2));
