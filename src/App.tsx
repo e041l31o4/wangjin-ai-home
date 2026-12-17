@@ -1796,12 +1796,13 @@ export default function App() {
               const offset=Math.max(.05,Math.min(.95,((candidate.start+candidate.end)/2-min)/boundsSpan));
               const canApply=Boolean(side);
               const widthLabel=openingSize.toFixed(2)+' m（估算）';
+              const candidateKind=candidate.kind;
               return <div className="room-candidate opening-candidate" key={index}>
-                <span>候選 {index+1} · {side?({north:'北側',south:'南側',east:'東側',west:'西側'}[side]):'室內牆線'} · {widthLabel}</span>
+                <span>候選 {index+1} · {candidateKind==='door'?'AI 判定：門':candidateKind==='window'?'AI 判定：窗':'類型未確認'} · {side?({north:'北側',south:'南側',east:'東側',west:'西側'}[side]):'室內牆線'} · {widthLabel}</span>
                 {canApply?<div className="opening-candidate-actions">
-                  <button type="button" disabled={side===windowSide||openingSize<.45} onClick={()=>{setDoorSide(side!);setDoorOffset(Math.max(.1,Math.min(.9,offset)));setDoorWidth(Math.max(.6,Math.min(2,openingSize)));setNotice('已將候選位置套用為外牆入口門，請在 3D 畫面確認。');}}>套用入口門</button>
-                  <button type="button" disabled={side===doorSide||openingSize<.35} onClick={()=>{setWindowSide(side!);setWindowOffset(Math.max(.1,Math.min(.9,offset)));setWindowWidth(Math.max(.5,Math.min(3,openingSize)));setNotice('已將候選位置套用為外牆窗戶，請在 3D 畫面確認。');}}>套用窗戶</button>
-                </div>:<small>此候選不在外牆邊緣，請人工確認是否為室內門洞。</small>}
+                  {(!candidateKind||candidateKind==='door')&&<button type="button" disabled={side===doorSide||openingSize<.35} onClick={()=>{setDoorSide(side!);setDoorOffset(Math.max(.1,Math.min(.9,offset)));setDoorWidth(Math.max(.6,Math.min(2,openingSize)));setNotice('已將門候選位置套用為外牆入口門，請在 3D 畫面確認。');}}>套用入口門</button>}
+                  {(!candidateKind||candidateKind==='window')&&<button type="button" disabled={side===windowSide||openingSize<.45} onClick={()=>{setWindowSide(side!);setWindowOffset(Math.max(.1,Math.min(.9,offset)));setWindowWidth(Math.max(.5,Math.min(3,openingSize)));setNotice('已將窗戶候選位置套用為外牆窗戶，請在 3D 畫面確認。');}}>套用窗戶</button>}
+                </div>:<small>此候選不在外牆邊緣；目前外牆設定器無法自動放置室內門洞。</small>}
               </div>;
             })}
           </div>
