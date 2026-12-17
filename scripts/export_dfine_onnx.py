@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Export a released floorplan D-FINE safetensors checkpoint to ONNX.
 
-Uses the exact upstream YAMLConfig + deploy postprocessor and a fixed 640px
-network input with a dynamic batch dimension. The floorplan pipeline still
-tiles pages at 1920px before resizing each tile to config.json input_size.
+Uses the exact upstream YAMLConfig + deploy postprocessor and the model's
+published fixed input_size (1920px for these floorplan checkpoints), with a
+dynamic batch dimension. This preserves the released inference protocol.
 """
 from __future__ import annotations
 
