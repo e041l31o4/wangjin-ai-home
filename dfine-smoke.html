@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D-FINE browser runtime smoke test</title></head>
+<body>
+<script type="module">
+import * as ort from 'onnxruntime-web';
+
+window.runDfineSmoke = async () => {
+  const base = new URL('/ort/', window.location.origin);
+  ort.env.wasm.wasmPaths = {
+    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', base).href,
+    wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
+  };
+  ort.env.wasm.numThreads = 1;
+  const results = [];
+  for (const name of ['str', 'spa', 'obj']) {
+    const session = await ort.InferenceSession.create(
+      new URL(`/models/dfine/${name}.onnx`, window.location.origin).href,
+      { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
+    );
+    try {
+      const input = new ort.Tensor('float32', new Float32Array(3 * 640 * 640), [1, 3, 640, 640]);
+      const sizes = new ort.Tensor('float32', new Float32Array([640, 640]), [1, 2]);
+      const output = await session.run({ images: input, orig_target_sizes: sizes });
+      for (const key of ['labels', 'boxes', 'scores']) {
+        if (!output[key] || output[key].data.length === 0) throw new Error(name + ': missing ' + key);
+      }
+      results.push({
+        model: name,
+        labels: output.labels.data.length,
+        boxes: output.boxes.data.length,
+        scores: output.scores.data.length,
+      });
+    } finally {
+      await session.release();
+    }
+  }
+  return results;
+};
+</script>
+</body>
+</html>
