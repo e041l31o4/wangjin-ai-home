@@ -5,6 +5,10 @@ on:
   push:
     paths:
       - ".github/workflows/validate-floorplan-dfine.yml"
+      - "scripts/validate-dfine-topology.mjs"
+      - "src/lib/dfine-topology.ts"
+      - "src/lib/dfine-adapter.ts"
+      - "src/lib/floorplan-vectorize.ts"
 
 permissions:
   contents: read
