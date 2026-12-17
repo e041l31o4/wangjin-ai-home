@@ -64,17 +64,54 @@ function makeTileTensor(image: HTMLImageElement, x: number, y: number, width: nu
   return new ort.Tensor('float32', data, [1, 3, MODEL_INPUT, MODEL_INPUT]);
 }
 
+async function downloadModelBytes(name: ModelName, onProgress?: (message: string) => void) {
+  const url = modelUrl(name);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`D-FINE ${name.toUpperCase()} 模型下載失敗（HTTP ${response.status}）：${url}`);
+  const total = Number(response.headers.get('content-length')) || 0;
+  if (!response.body) {
+    onProgress?.(`D-FINE ${name.toUpperCase()} 下載完成，正在載入模型…`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      received += value.byteLength;
+      const loaded = (received / 1024 / 1024).toFixed(1);
+      const progress = total ? `（${Math.min(100, Math.round(received / total * 100))}% · ${loaded}/${(total / 1024 / 1024).toFixed(1)} MB）` : `（已下載 ${loaded} MB）`;
+      onProgress?.(`正在下載 D-FINE ${name.toUpperCase()} 模型 ${progress}`);
+    }
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  onProgress?.(`D-FINE ${name.toUpperCase()} 下載完成，正在載入模型…`);
+  return bytes;
+}
+
 async function detectModel(
   image: HTMLImageElement,
   modelName: ModelName,
   onProgress?: (message: string) => void,
 ) {
   configureRuntime();
-  onProgress?.(`下載並載入 D-FINE ${modelName.toUpperCase()} 模型（首次使用需下載）…`);
-  const session = await ort.InferenceSession.create(modelUrl(modelName), {
+  onProgress?.(`準備下載 D-FINE ${modelName.toUpperCase()} 模型…`);
+  const modelBytes = await downloadModelBytes(modelName, onProgress);
+  onProgress?.(`D-FINE ${modelName.toUpperCase()} 模型載入中（大型模型，請保持頁面開啟）…`);
+  const session = await ort.InferenceSession.create(modelBytes, {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
   });
+  // Release the downloaded byte buffer reference once ONNX Runtime has created its session.
+  modelBytes.fill(0);
   const tiles = createDfineTiles(image.naturalWidth, image.naturalHeight);
   const tileDetections: DfineTileDetection[] = [];
   try {
@@ -82,33 +119,36 @@ async function detectModel(
       const tile = tiles[index];
       onProgress?.(`D-FINE ${modelName.toUpperCase()} 辨識中：${index + 1}/${tiles.length} 區`);
       const images = makeTileTensor(image, tile.x, tile.y, tile.width, tile.height);
-      // D-FINE's postprocessor expects original size as [width, height].
       const origSizes = new ort.Tensor('float32', new Float32Array([tile.width, tile.height]), [1, 2]);
-      const output = await session.run({
-        images,
-        orig_target_sizes: origSizes,
-      });
-      const labels = output.labels?.data;
-      const boxes = output.boxes?.data as Float32Array | undefined;
-      const scores = output.scores?.data as Float32Array | undefined;
-      if (!labels || !boxes || !scores) throw new Error(`D-FINE ${modelName} 輸出欄位不完整`);
-      const count = Math.min(labels.length, scores.length, Math.floor(boxes.length / 4));
-      for (let i = 0; i < count; i++) {
-        const score = scores[i];
-        const categoryId = Number(labels[i]);
-        if (!Number.isFinite(score) || score < 0.3 || !LABELS[categoryId]) continue;
-        const left = boxes[i * 4];
-        const top = boxes[i * 4 + 1];
-        const right = boxes[i * 4 + 2];
-        const bottom = boxes[i * 4 + 3];
-        if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) continue;
-        tileDetections.push({
-          tile_id: tile.id,
-          category_id: categoryId,
-          label: LABELS[categoryId],
-          score,
-          bbox: [left, top, right - left, bottom - top],
-        });
+      let output: Record<string, ort.Tensor> | undefined;
+      try {
+        output = await session.run({ images, orig_target_sizes: origSizes });
+        const labels = output.labels?.data;
+        const boxes = output.boxes?.data as Float32Array | undefined;
+        const scores = output.scores?.data as Float32Array | undefined;
+        if (!labels || !boxes || !scores) throw new Error(`D-FINE ${modelName} 輸出欄位不完整`);
+        const count = Math.min(labels.length, scores.length, Math.floor(boxes.length / 4));
+        for (let i = 0; i < count; i++) {
+          const score = scores[i];
+          const categoryId = Number(labels[i]);
+          if (!Number.isFinite(score) || score < 0.3 || !LABELS[categoryId]) continue;
+          const left = boxes[i * 4];
+          const top = boxes[i * 4 + 1];
+          const right = boxes[i * 4 + 2];
+          const bottom = boxes[i * 4 + 3];
+          if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) continue;
+          tileDetections.push({
+            tile_id: tile.id,
+            category_id: categoryId,
+            label: LABELS[categoryId],
+            score,
+            bbox: [left, top, right - left, bottom - top],
+          });
+        }
+      } finally {
+        images.dispose();
+        origSizes.dispose();
+        if (output) Object.values(output).forEach(tensor => tensor.dispose());
       }
     }
   } finally {
