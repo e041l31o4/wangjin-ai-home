@@ -1,53 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D-FINE browser runtime smoke test</title></head>
 <body>
-<script type="module">
-import * as ort from 'onnxruntime-web';
-
-window.runDfineSmoke = async () => {
-  const appBase = new URL('./', document.baseURI);
-  const base = new URL('ort/', appBase);
-  const wasmUrl = new URL('ort-wasm-simd-threaded.jsep.wasm', base).href;
-  const wasmProbe = await fetch(wasmUrl);
-  console.log('WASM asset probe:', wasmUrl, wasmProbe.status, wasmProbe.headers.get('content-type'), wasmProbe.headers.get('content-length'));
-  if (!wasmProbe.ok) throw new Error('WASM binary missing: HTTP ' + wasmProbe.status + ' ' + wasmUrl);
-  const wasmBytes = new Uint8Array(await wasmProbe.arrayBuffer());
-  if (wasmBytes.length < 8 || wasmBytes[0] !== 0 || wasmBytes[1] !== 0x61 || wasmBytes[2] !== 0x73 || wasmBytes[3] !== 0x6d) {
-    throw new Error('WASM URL returned a non-WASM response; expected binary magic 00 61 73 6d, received ' + Array.from(wasmBytes.slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join(' '));
-  }
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmPaths = {
-    wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
-  };
-  ort.env.wasm.proxy = true;
-  const results = [];
-  for (const name of ['str', 'spa', 'obj']) {
-    console.log('Loading browser model:', name);
-    const session = await ort.InferenceSession.create(
-      new URL(`models/dfine/${name}.onnx`, appBase).href,
-      { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
-    );
-    try {
-      const input = new ort.Tensor('float32', new Float32Array(3 * 1920 * 1920), [1, 3, 1920, 1920]);
-      const sizes = new ort.Tensor('float32', new Float32Array([1920, 1920]), [1, 2]);
-      const output = await session.run({ images: input, orig_target_sizes: sizes });
-      for (const key of ['labels', 'boxes', 'scores']) {
-        if (!output[key] || output[key].data.length === 0) throw new Error(name + ': missing ' + key);
-      }
-      console.log('Browser model inference complete:', name);
-      results.push({
-        model: name,
-        labels: output.labels.data.length,
-        boxes: output.boxes.data.length,
-        scores: output.scores.data.length,
-      });
-    } finally {
-      await session.release();
-    }
-  }
-  return results;
-};
-</script>
+<h1>D-FINE browser runtime smoke test</h1>
+<pre id="status">Loading bundled test module…</pre>
+<script type="module" src="./src/dfine-smoke.ts"></script>
 </body>
 </html>
