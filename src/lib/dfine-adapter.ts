@@ -239,32 +239,42 @@ export function mergeDfineWallFragments(segments: PlanWallSegment[]): PlanWallSe
       })
       .sort((a, b) => a.center - b.center || a.start - b.start);
 
-    const tracks: typeof selected[] = [];
+    type Track = { items: typeof selected; end: number; center: number; thickness: number };
+    const tracks: Track[] = [];
     for (const item of selected) {
-      let track = tracks.find(group => {
-        const reference = group[group.length - 1];
-        const tolerance = Math.max(0.0015, Math.min(reference.thickness, item.thickness) * 0.7);
-        return Math.abs(reference.center - item.center) <= tolerance &&
-          item.start <= reference.end + Math.max(reference.thickness, item.thickness) * 2;
-      });
-      if (!track) {
-        track = [];
-        tracks.push(track);
+      let bestTrack: Track | undefined;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const track of tracks) {
+        const tolerance = Math.max(0.0015, Math.min(track.thickness, item.thickness) * 0.7);
+        const gap = Math.max(0, item.start - track.end);
+        // Only close detector seams. A real door/window opening is much wider
+        // than wall thickness and must remain a gap in the reconstructed plan.
+        const maxSeam = Math.max(0.001, Math.min(track.thickness, item.thickness) * 0.6);
+        const centerDistance = Math.abs(track.center - item.center);
+        if (centerDistance <= tolerance && gap <= maxSeam && centerDistance < bestDistance) {
+          bestTrack = track;
+          bestDistance = centerDistance;
+        }
       }
-      track.push(item);
+      if (!bestTrack) {
+        tracks.push({ items: [item], end: item.end, center: item.center, thickness: item.thickness });
+        continue;
+      }
+      bestTrack.items.push(item);
+      bestTrack.end = Math.max(bestTrack.end, item.end);
+      const weight = bestTrack.items.reduce((sum, part) => sum + Math.max(0.01, part.strength), 0);
+      bestTrack.center = bestTrack.items.reduce((sum, part) => sum + part.center * Math.max(0.01, part.strength), 0) / weight;
+      bestTrack.thickness = Math.max(bestTrack.thickness, item.thickness);
     }
 
     return tracks.map(track => {
-      const first = track[0];
-      const last = track.reduce((best, item) => item.end > best.end ? item : best, first);
-      const totalWeight = track.reduce((sum, item) => sum + Math.max(0.01, item.strength), 0);
-      const center = track.reduce((sum, item) => sum + item.center * Math.max(0.01, item.strength), 0) / totalWeight;
-      const thickness = track.reduce((max, item) => Math.max(max, item.thickness), 0);
-      const strength = track.reduce((sum, item) => sum + item.strength * Math.max(0.01, item.end - item.start), 0) /
-        track.reduce((sum, item) => sum + Math.max(0.01, item.end - item.start), 0);
+      const first = track.items.reduce((best, item) => item.start < best.start ? item : best, track.items[0]);
+      const last = track.items.reduce((best, item) => item.end > best.end ? item : best, track.items[0]);
+      const totalLength = track.items.reduce((sum, item) => sum + Math.max(0.001, item.end - item.start), 0);
+      const strength = track.items.reduce((sum, item) => sum + item.strength * Math.max(0.001, item.end - item.start), 0) / totalLength;
       return axis === 'horizontal'
-        ? { x1: first.start, y1: center, x2: last.end, y2: center, thickness, strength }
-        : { x1: center, y1: first.start, x2: center, y2: last.end, thickness, strength };
+        ? { x1: first.start, y1: track.center, x2: last.end, y2: track.center, thickness: track.thickness, strength }
+        : { x1: track.center, y1: first.start, x2: track.center, y2: last.end, thickness: track.thickness, strength };
     });
   };
 
