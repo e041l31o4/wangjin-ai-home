@@ -162,16 +162,11 @@ export async function analyzePlanImageDfine(
     image.naturalHeight,
     parsed.spaces,
   );
-  // Prefer wall-enclosed polygons for 3D floor zones. Use semantic SPA boxes
-  // only when the wall graph is too open or incomplete to prove a contour.
-  const roomCandidates = polygonRooms.length ? polygonRooms : parsed.spaces.map(space => ({
-    label: space.label,
-    x: space.x,
-    y: space.y,
-    width: space.width,
-    height: space.height,
-    score: space.score,
-  }));
+  // Only wall-enclosed polygons are valid 3D floor geometry.
+  // SPA detections are axis-aligned semantic boxes, not room boundaries;
+  // turning them into rectangular floors silently invents geometry that may
+  // contradict the source plan. Keep those detections as diagnostics only.
+  const roomCandidates = polygonRooms;
 
   return {
     width: image.naturalWidth,
@@ -182,6 +177,6 @@ export async function analyzePlanImageDfine(
     openingCandidates: parsed.openingCandidates,
     confidence: 'low',
     engine: 'semantic-ai',
-    note: `D-FINE 三模型完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個、門窗候選 ${parsed.openingCandidates.length} 個、設備 ${parsed.fixtures.length} 個。房間輪廓由牆體拓樸推算；無法封閉的區域才退回空間偵測框。台灣建案家配圖仍需實圖驗證。`,
+    note: `D-FINE 三模型完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個、門窗候選 ${parsed.openingCandidates.length} 個、設備 ${parsed.fixtures.length} 個。3D 房間地板只採用牆體拓樸封閉輪廓；未能封閉的空間不再以矩形框假造地板（語意空間框僅作辨識參考）。台灣建案家配圖仍需實圖驗證。`,
   };
 }
