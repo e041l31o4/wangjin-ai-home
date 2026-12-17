@@ -7,11 +7,11 @@ import * as ort from 'onnxruntime-web';
 
 window.runDfineSmoke = async () => {
   const base = new URL('/ort/', window.location.origin);
+  ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
-    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', base).href,
     wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
   };
-  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = true;
   const results = [];
   for (const name of ['str', 'spa', 'obj']) {
     console.log('Loading browser model:', name);
