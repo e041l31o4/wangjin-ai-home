@@ -58,15 +58,15 @@ jobs:
         run: |
           mkdir -p dfine-validation
           IMAGE=/tmp/floorplan-models/str/examples/example_01.png
+          OUT="$GITHUB_WORKSPACE/dfine-validation"
           for MODEL in str spa obj; do
             echo "=== Running $MODEL detector ==="
-            python /tmp/floorplan-models/$MODEL/inference/infer.py \
+            cd /tmp/floorplan-models/$MODEL
+            python inference/infer.py \
               --dfine-root /tmp/D-FINE \
-              --model-dir /tmp/floorplan-models/$MODEL \
               --image "$IMAGE" \
-              --out "dfine-validation/$MODEL.json" \
-              --device cpu \
-              --batch-size 1
+              --out "$OUT/$MODEL.json" \
+              --device cpu
           done
 
       - name: Validate detection payloads
