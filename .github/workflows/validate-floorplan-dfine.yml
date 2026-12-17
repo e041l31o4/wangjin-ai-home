@@ -26,7 +26,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install safetensors pillow pyyaml tensorboard faster-coco-eval transformers loguru
+          python -m pip install safetensors pillow pyyaml tensorboard faster-coco-eval transformers loguru onnx onnxruntime
 
       - name: Install Git LFS
         run: |
@@ -67,6 +67,17 @@ jobs:
               --image "$IMAGE" \
               --out "$OUT/$MODEL.json" \
               --device cpu
+          done
+
+      - name: Export all three detectors to browser-testable ONNX
+        run: |
+          mkdir -p dfine-validation/onnx
+          for MODEL in str spa obj; do
+            echo "=== Exporting $MODEL to ONNX ==="
+            python scripts/export_dfine_onnx.py \\
+              --dfine-root /tmp/D-FINE \\
+              --model-dir "/tmp/floorplan-models/$MODEL" \\
+              --output "$GITHUB_WORKSPACE/dfine-validation/onnx/$MODEL.onnx"
           done
 
       - name: Validate detection payloads
