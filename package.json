@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:geometry": "node --experimental-strip-types --test tests/*.test.mjs",
     "preview": "vite preview",
     "postinstall": "node scripts/copy-ort-assets.mjs"
   },
