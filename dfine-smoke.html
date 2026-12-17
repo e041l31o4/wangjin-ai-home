@@ -9,7 +9,7 @@ window.runDfineSmoke = async () => {
   const base = new URL('ort/', document.baseURI);
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
-    wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
+    wasm: new URL('ort-wasm-simd.jsep.wasm', base).href,
   };
   ort.env.wasm.proxy = true;
   const results = [];
