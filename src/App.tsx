@@ -1770,10 +1770,10 @@ export default function App() {
         {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
         {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> 正在本機掃描平面圖線條…</div>}
         {analysis&&<div className="analysis-card">
-          <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'線條較明顯':analysis.confidence==='medium'?'部分可辨識':'辨識度偏低'}</span></div>
+          <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'已驗證':analysis.confidence==='medium'?'待確認':'尚未通過真實家配圖驗證'}</span></div>
           <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
           <p>{analysis.note}</p>
-          <small>此為瀏覽器端影像處理，不呼叫付費 AI。候選線不等於已確認的牆體。</small>
+          <small>目前使用合成平面圖訓練的瀏覽器模型；這些只是候選線，不代表已正確理解台灣建案家配圖，也不應視為已驗證格局。</small>
           <div className="room-candidate-panel">
             <b>自動辨識的封閉空間候選</b>
             <small>系統依牆體連通與封閉區域推估房間範圍；開放式格局、門洞相連、家具線條仍可能造成合併或誤判。</small>
