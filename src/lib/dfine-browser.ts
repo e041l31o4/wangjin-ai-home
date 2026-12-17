@@ -23,17 +23,16 @@ let runtimeConfigured = false;
 function configureRuntime() {
   if (runtimeConfigured) return;
   const base = new URL('ort/', document.baseURI);
+  // Run inference in ONNX Runtime's proxy worker so model loading and
+  // tensor execution do not freeze the page. With single-threaded WASM,
+  // override only the .wasm binary URL: the ESM build embeds its matching
+  // JavaScript glue and proxy-worker module. Overriding the .mjs glue URL as
+  // well can break proxy-worker initialization on GitHub Pages.
+  ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
-    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', base).href,
     wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
   };
-  // Keep WASM in the page context for reliable GitHub Pages execution.
-  // The proxy worker currently fails to initialize in some browsers with
-  // "no available backend found" / Worker ErrorEvent even when the WASM files
-  // are present. A direct WASM session is slower, but avoids that worker
-  // bootstrap failure and is covered by the browser smoke test.
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.proxy = false;
+  ort.env.wasm.proxy = true;
   runtimeConfigured = true;
 }
 
