@@ -41,3 +41,30 @@ test('wall fragments merge across tiny detector seams but preserve real gaps', (
   assert.equal(merged.length, 3);
   assert.ok(merged.some(w => Math.abs(w.y1 - 0.5) < 1e-6 && Math.abs(w.x1 - 0.1) < 1e-6 && Math.abs(w.x2 - 0.8) < 1e-6));
 });
+
+test('D-FINE numeric taxonomy maps rooms and fixtures without treating them as walls', () => {
+  const parsed = parseDfineDetections([
+    { category_id: 6, bbox: [100, 100, 300, 200], score: 0.88 },
+    { category_id: 8, bbox: [450, 100, 180, 160], score: 0.91 },
+    { category_id: 23, bbox: [500, 300, 40, 50], score: 0.93 },
+    { category_id: 24, bbox: [560, 300, 50, 40], score: 0.89 },
+  ], 1000, 800);
+  assert.equal(parsed.wallSegments.length, 0);
+  assert.equal(parsed.spaces.length, 2);
+  assert.equal(parsed.spaces[0].label, 'bedroom');
+  assert.equal(parsed.spaces[1].label, 'bathroom');
+  assert.equal(parsed.fixtures.length, 2);
+  assert.deepEqual(parsed.fixtures.map(item => item.label).sort(), ['toilet', 'washbasin']);
+});
+
+test('D-FINE rejects low-confidence and invalid detections and clips boxes to the page', () => {
+  const parsed = parseDfineDetections([
+    { category_id: 1, bbox: [-20, 100, 120, 12], score: 0.95 },
+    { category_id: 1, bbox: [100, 100, 80, 12], score: 0.1 },
+    { category_id: 1, bbox: [100, 100, -20, 12], score: 0.99 },
+  ], 1000, 800);
+  assert.equal(parsed.wallSegments.length, 1);
+  assert.ok(parsed.wallSegments[0].x1 >= 0);
+  assert.ok(parsed.wallSegments[0].x2 <= 1);
+  assert.equal(parsed.rejected, 2);
+});
