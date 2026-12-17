@@ -8,7 +8,7 @@ export type PlanLine = {
   strength: number;
 };
 
-export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number; polygon?:[number,number][]; adjacentTo?:number[] };
+export type PlanRoomCandidate = { x:number; y:number; width:number; height:number; score:number; label?:string; polygon?:[number,number][]; adjacentTo?:number[] };
 export type PlanOpeningCandidate = { axis:'horizontal'|'vertical'; position:number; start:number; end:number; gap:number; score:number; side:'north'|'south'|'east'|'west'|null; kind?:'door'|'window'; hosted?:boolean; hostWallIndex?:number };
 
 export type PlanAnalysis = {
