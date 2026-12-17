@@ -50,6 +50,10 @@ jobs:
           test -s /tmp/floorplan-models/obj/model.safetensors
           test -s /tmp/floorplan-models/str/examples/example_01.png
 
+      - name: Install the model-published inference requirements
+        run: |
+          python -m pip install -r /tmp/floorplan-models/str/inference/requirements.txt
+
       - name: Run real model inference on the published validation plan
         run: |
           mkdir -p dfine-validation
