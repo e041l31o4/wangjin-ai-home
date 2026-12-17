@@ -66,8 +66,9 @@ jobs:
           if [ ! -s /tmp/dfine-smoke.html ]; then
             echo "Smoke page unavailable"; cat /tmp/dfine-preview.log; find dist -maxdepth 3 -type f | head -80; exit 1
           fi
-          if ! curl --fail --silent --show-error --output /tmp/dfine-runtime.wasm http://127.0.0.1:4173/ort/ort-wasm-simd.jsep.wasm; then
-            echo "WASM URL unavailable"; cat /tmp/dfine-preview.log; find dist -maxdepth 3 -type f | head -80; curl -i http://127.0.0.1:4173/ort/ort-wasm-simd.jsep.wasm || true; exit 1
+          echo "Built runtime assets:"; find dist -maxdepth 4 -type f | grep -E "ort/|dfine-smoke" | head -80
+          if ! curl --fail --silent --show-error --output /tmp/dfine-runtime.wasm http://127.0.0.1:4173/wangjin-ai-home/ort/ort-wasm-simd.jsep.wasm; then
+            echo "WASM URL unavailable"; cat /tmp/dfine-preview.log; find dist -maxdepth 4 -type f | head -100; curl -i http://127.0.0.1:4173/wangjin-ai-home/ort/ort-wasm-simd.jsep.wasm || true; exit 1
           fi
           MAGIC="$(head -c 4 /tmp/dfine-runtime.wasm | od -An -tx1 | tr -d ' \\n')"
           echo "WASM magic: $MAGIC; bytes: $(wc -c < /tmp/dfine-runtime.wasm)"
