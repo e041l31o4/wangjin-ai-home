@@ -62,7 +62,7 @@ jobs:
             if curl --fail --silent http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html >/dev/null; then break; fi
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:4173/dfine-smoke.html >/dev/null
+          curl --fail --silent http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html >/dev/null
           npx playwright test tests/dfine-browser.spec.mjs --reporter=line
       - name: Configure Pages
         uses: actions/configure-pages@v5
