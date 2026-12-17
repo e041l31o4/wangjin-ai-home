@@ -143,11 +143,11 @@ export function parseDfineDetections(
       const opening: PlanOpeningCandidate = horizontal
         ? {
             axis: 'horizontal', position: centerY, start: left, end: right,
-            gap: width, score: detection.score, side: null,
+            gap: width, score: detection.score, side: null, kind: label,
           }
         : {
             axis: 'vertical', position: centerX, start: top, end: bottom,
-            gap: height, score: detection.score, side: null,
+            gap: height, score: detection.score, side: null, kind: label,
           };
       result.openingCandidates.push(opening);
       continue;
