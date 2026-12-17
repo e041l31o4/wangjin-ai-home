@@ -1,6 +1,7 @@
 import * as ort from 'onnxruntime-web';
 import { createDfineTiles, mergeDfineTileDetections, type DfineTileDetection } from './dfine-tiling';
 import { parseDfineDetections } from './dfine-adapter';
+import { reconstructDfineRoomCandidates } from './dfine-topology';
 import type { PlanAnalysis, PlanLine } from './plan-analyzer';
 
 const MODEL_INPUT = 1920;
@@ -154,7 +155,16 @@ export async function analyzePlanImageDfine(
     return [];
   });
 
-  const roomCandidates = parsed.spaces.map(space => ({
+  const polygonRooms = reconstructDfineRoomCandidates(
+    wallSegments,
+    parsed.openingCandidates,
+    image.naturalWidth,
+    image.naturalHeight,
+    parsed.spaces,
+  );
+  // Prefer wall-enclosed polygons for 3D floor zones. Use semantic SPA boxes
+  // only when the wall graph is too open or incomplete to prove a contour.
+  const roomCandidates = polygonRooms.length ? polygonRooms : parsed.spaces.map(space => ({
     label: space.label,
     x: space.x,
     y: space.y,
@@ -172,6 +182,6 @@ export async function analyzePlanImageDfine(
     openingCandidates: parsed.openingCandidates,
     confidence: 'low',
     engine: 'semantic-ai',
-    note: `D-FINE 三模型完成：牆線 ${wallSegments.length} 段、空間框 ${parsed.spaces.length} 個、門窗候選 ${parsed.openingCandidates.length} 個、設備 ${parsed.fixtures.length} 個。模型輸出是偵測框而非 CAD 房間多邊形；台灣建案家配圖仍需實圖驗證，低信心結果不應視為精確施工圖。`,
+    note: `D-FINE 三模型完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個、門窗候選 ${parsed.openingCandidates.length} 個、設備 ${parsed.fixtures.length} 個。房間輪廓由牆體拓樸推算；無法封閉的區域才退回空間偵測框。台灣建案家配圖仍需實圖驗證。`,
   };
 }
