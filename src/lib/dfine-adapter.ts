@@ -189,10 +189,13 @@ export function attachDfineOpeningsToWalls(
 ): PlanOpeningCandidate[] {
   return openings.map(opening => {
     const horizontal = opening.axis === 'horizontal';
-    let best: { index: number; position: number; distance: number } | null = null;
-    walls.forEach((wall, index) => {
+    let bestIndex = -1;
+    let bestPosition = opening.position;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < walls.length; index++) {
+      const wall = walls[index];
       const wallHorizontal = Math.abs(wall.y2 - wall.y1) <= Math.abs(wall.x2 - wall.x1);
-      if (wallHorizontal !== horizontal) return;
+      if (wallHorizontal !== horizontal) continue;
       const position = horizontal ? (wall.y1 + wall.y2) / 2 : (wall.x1 + wall.x2) / 2;
       const wallStart = horizontal ? Math.min(wall.x1, wall.x2) : Math.min(wall.y1, wall.y2);
       const wallEnd = horizontal ? Math.max(wall.x1, wall.x2) : Math.max(wall.y1, wall.y2);
@@ -201,11 +204,15 @@ export function attachDfineOpeningsToWalls(
       const distance = Math.abs(position - opening.position);
       const lineTolerance = Math.max(0.006, Math.min(0.025, wall.thickness * 2.5));
       const intervalTolerance = Math.max(0.008, opening.gap * 0.25);
-      if (distance > lineTolerance || (overlap < opening.gap * 0.2 && intervalGap > intervalTolerance)) return;
-      if (!best || distance < best.distance) best = { index, position, distance };
-    });
-    return best
-      ? { ...opening, position: best.position, hosted: true, hostWallIndex: best.index }
+      if (distance > lineTolerance || (overlap < opening.gap * 0.2 && intervalGap > intervalTolerance)) continue;
+      if (distance < bestDistance) {
+        bestIndex = index;
+        bestPosition = position;
+        bestDistance = distance;
+      }
+    }
+    return bestIndex >= 0
+      ? { ...opening, position: bestPosition, hosted: true, hostWallIndex: bestIndex }
       : { ...opening, hosted: false };
   });
 }
