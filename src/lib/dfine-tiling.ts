@@ -39,11 +39,13 @@ export function createDfineTiles(
   const step = Math.max(1, Math.floor(tileSize * (1 - overlap)));
   const starts = (length: number) => {
     if (length <= tileSize) return [0];
-    const result: number[] = [];
-    for (let start = 0; start + tileSize < length; start += step) result.push(start);
+    const count = Math.ceil((length - tileSize) / step) + 1;
     const finalStart = length - tileSize;
-    if (result[result.length - 1] !== finalStart) result.push(finalStart);
-    return result;
+    // Evenly distribute tiles so the final edge does not create a tiny last
+    // step and a triple-overlap hotspot.
+    return Array.from({ length: count }, (_, index) =>
+      Math.round((finalStart * index) / (count - 1)),
+    );
   };
 
   const tiles: DfineTile[] = [];
@@ -101,7 +103,9 @@ export function mergeDfineTileDetections(
   // Class-wise NMS: never suppress a door with a wall or a sink with a stove.
   const groups = new Map<string, DfinePageDetection[]>();
   for (const detection of pageDetections) {
-    const classKey = detection.label ?? String(detection.category_id ?? 'unknown');
+    const classKey = detection.category_id !== undefined
+      ? String(detection.category_id)
+      : (detection.label ?? 'unknown').toLowerCase();
     const group = groups.get(classKey) ?? [];
     group.push(detection);
     groups.set(classKey, group);
