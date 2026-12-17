@@ -24,12 +24,12 @@ function configureRuntime() {
   if (runtimeConfigured) return;
   const base = new URL('ort/', document.baseURI);
   // Run inference in ONNX Runtime's proxy worker so model loading and
-  // tensor execution do not freeze the page. Use the non-threaded SIMD binary: threaded WASM can fail to initialize
-  // inside the proxy worker on browsers without cross-origin isolation.
+  // tensor execution do not freeze the page. Use the packaged SIMD JSEP binary. This ONNX Runtime version ships the JSEP build
+  // as a threaded WASM asset; keep numThreads=1 to avoid spawning a pool.
   // The proxy worker keeps inference off the UI thread.
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
-    wasm: new URL('ort-wasm-simd.jsep.wasm', base).href,
+    wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
   };
   ort.env.wasm.proxy = true;
   runtimeConfigured = true;
