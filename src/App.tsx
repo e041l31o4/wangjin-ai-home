@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { analyzePlanImage, type PlanAnalysis, type PlanLine, type PlanWallSegment, type PlanOpeningCandidate } from './lib/plan-analyzer';
-import { analyzePlanImageAI } from './lib/plan-analyzer-ai';
+import { analyzePlanImageDfine } from './lib/dfine-browser';
 import { Box, Camera, ChevronDown, CircleHelp, Download, Eye, FileImage, FileUp, Maximize2, MousePointer2, RotateCcw, Upload, WandSparkles } from 'lucide-react';
 
 type ViewMode = 'dollhouse' | 'walk';
@@ -1705,7 +1705,7 @@ export default function App() {
       const image=new Image();
       image.onload=()=>{
         if(cancelled)return;
-        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageAI(image,setNotice);if(cancelled)return;const bounds=derivePlanBounds(result);const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
+        void (async()=>{try{setNotice('正在使用 AI 模型重新辨識家配圖…');const result=await analyzePlanImageDfine(image,setNotice);if(cancelled)return;const bounds=derivePlanBounds(result);const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);setAnalysis(result);setApprovedLineIndexes(result.lines.map((_,index)=>index));setRestoredLines([]);setRooms([]);setFurnitureItems([]);setNotice(result.lines.length?'AI 已擷取 '+result.lines.length+' 段牆線並依原圖比例投影；未辨識的部分不會自動補牆。':'沒有擷取到可信牆線，停止生成虛構格局。');}catch(error){console.error('WANGJIN restored AI floor-plan analysis failed',error);if(!cancelled)setNotice('AI 格局模型載入或分析失敗；請重新上傳或稍後再試。');}})();
       };
       image.onerror=()=>{if(!cancelled)setNotice('本機家配圖無法讀取，請重新上傳。');};
       image.src=url;
@@ -1738,7 +1738,7 @@ export default function App() {
     const image = new Image();
     image.onload = async () => {
       try {
-        const result = await analyzePlanImageAI(image,setNotice);
+        const result = await analyzePlanImageDfine(image,setNotice);
         const bounds=derivePlanBounds(result);
         const nextDepth=Math.max(2,Math.min(40,10*(bounds.bottom-bounds.top)/(bounds.right-bounds.left)));
         setRoomWidth(10);setRoomDepth(nextDepth);setPlanBounds(bounds);
