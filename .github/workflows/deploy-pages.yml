@@ -51,13 +51,10 @@ jobs:
       - name: Build production site
         run: npm run build
       - name: Install browser test runner
-        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: npm install --no-save @playwright/test
       - name: Install Chromium for browser inference test
-        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: npx playwright install --with-deps chromium
-      - name: Verify all D-FINE models in browser WASM
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: Verify all D-FINE models in browser WASM proxy worker
         run: |
           npx vite --host 127.0.0.1 --port 4173 > /tmp/dfine-vite.log 2>&1 &
           echo $! > /tmp/dfine-vite.pid
