@@ -6,7 +6,8 @@
 import * as ort from 'onnxruntime-web';
 
 window.runDfineSmoke = async () => {
-  const base = new URL('ort/', document.baseURI);
+  const appBase = new URL('./', window.location.href);
+  const base = new URL('ort/', appBase);
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
     wasm: new URL('ort-wasm-simd.jsep.wasm', base).href,
@@ -16,7 +17,7 @@ window.runDfineSmoke = async () => {
   for (const name of ['str', 'spa', 'obj']) {
     console.log('Loading browser model:', name);
     const session = await ort.InferenceSession.create(
-      new URL(`models/dfine/${name}.onnx`, document.baseURI).href,
+      new URL(`models/dfine/${name}.onnx`, appBase).href,
       { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
     );
     try {
