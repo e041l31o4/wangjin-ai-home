@@ -1,5 +1,5 @@
 import { components, vectorize } from './floorplan-vectorize.ts';
-import { ROOM, WALL } from './floorplan-types';
+import { ROOM, WALL } from './floorplan-types.ts';
 import type { PlanOpeningCandidate, PlanRoomCandidate, PlanWallSegment } from './plan-analyzer';
 import type { DfineSpaceCandidate } from './dfine-adapter';
 
