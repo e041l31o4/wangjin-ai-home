@@ -14,6 +14,7 @@ window.runDfineSmoke = async () => {
   ort.env.wasm.numThreads = 1;
   const results = [];
   for (const name of ['str', 'spa', 'obj']) {
+    console.log('Loading browser model:', name);
     const session = await ort.InferenceSession.create(
       new URL(`/models/dfine/${name}.onnx`, window.location.origin).href,
       { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
@@ -25,6 +26,7 @@ window.runDfineSmoke = async () => {
       for (const key of ['labels', 'boxes', 'scores']) {
         if (!output[key] || output[key].data.length === 0) throw new Error(name + ': missing ' + key);
       }
+      console.log('Browser model inference complete:', name);
       results.push({
         model: name,
         labels: output.labels.data.length,
