@@ -19,8 +19,8 @@ window.runDfineSmoke = async () => {
       { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
     );
     try {
-      const input = new ort.Tensor('float32', new Float32Array(3 * 640 * 640), [1, 3, 640, 640]);
-      const sizes = new ort.Tensor('float32', new Float32Array([640, 640]), [1, 2]);
+      const input = new ort.Tensor('float32', new Float32Array(3 * 1920 * 1920), [1, 3, 1920, 1920]);
+      const sizes = new ort.Tensor('float32', new Float32Array([1920, 1920]), [1, 2]);
       const output = await session.run({ images: input, orig_target_sizes: sizes });
       for (const key of ['labels', 'boxes', 'scores']) {
         if (!output[key] || output[key].data.length === 0) throw new Error(name + ': missing ' + key);
