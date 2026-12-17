@@ -6,7 +6,7 @@
 import * as ort from 'onnxruntime-web';
 
 window.runDfineSmoke = async () => {
-  const appBase = new URL('./', window.location.href);
+  const appBase = new URL('./', document.baseURI);
   const base = new URL('ort/', appBase);
   const wasmUrl = new URL('ort-wasm-simd.jsep.wasm', base).href;
   const wasmProbe = await fetch(wasmUrl);
