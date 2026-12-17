@@ -12,6 +12,10 @@ window.runDfineSmoke = async () => {
   const wasmProbe = await fetch(wasmUrl);
   console.log('WASM asset probe:', wasmUrl, wasmProbe.status, wasmProbe.headers.get('content-type'), wasmProbe.headers.get('content-length'));
   if (!wasmProbe.ok) throw new Error('WASM binary missing: HTTP ' + wasmProbe.status + ' ' + wasmUrl);
+  const wasmBytes = new Uint8Array(await wasmProbe.arrayBuffer());
+  if (wasmBytes.length < 8 || wasmBytes[0] !== 0 || wasmBytes[1] !== 0x61 || wasmBytes[2] !== 0x73 || wasmBytes[3] !== 0x6d) {
+    throw new Error('WASM URL returned a non-WASM response; expected binary magic 00 61 73 6d, received ' + Array.from(wasmBytes.slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join(' '));
+  }
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
     wasm: new URL('ort-wasm-simd.jsep.wasm', base).href,
