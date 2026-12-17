@@ -140,7 +140,6 @@ export async function analyzePlanImageAI(
   }
 
   const labels = new Uint8Array(width * height);
-  let confidenceSum = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const sourceIndex = y * paddedWidth + x;
@@ -154,12 +153,7 @@ export async function analyzePlanImageAI(
           bestClass = classIndex;
         }
       }
-      let softmaxTotal = 0;
-      for (let classIndex = 0; classIndex < classCount; classIndex++) {
-        softmaxTotal += Math.exp(logits[classIndex * plane + sourceIndex] - bestLogit);
-      }
       labels[targetIndex] = bestClass;
-      confidenceSum += 1 / softmaxTotal;
     }
   }
 
@@ -283,11 +277,6 @@ export async function analyzePlanImageAI(
     ? { ...opening, position: source.top + opening.position * source.normHeight, start: source.left + opening.start * source.normWidth, end: source.left + opening.end * source.normWidth }
     : { ...opening, position: source.left + opening.position * source.normWidth, start: source.top + opening.start * source.normHeight, end: source.top + opening.end * source.normHeight });
 
-  const meanConfidence = confidenceSum / (width * height);
-  // Softmax confidence measures certainty within this model's synthetic domain;
-  // it is not a calibrated probability that a Taiwanese marketing floorplan is
-  // correctly understood. Never surface it as high-confidence recognition.
-  const calibratedConfidence: PlanAnalysis['confidence'] = 'low';
   return {
     width: Math.max(1, Math.round(image.naturalWidth * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
     height: Math.max(1, Math.round(image.naturalHeight * Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight)))),
@@ -295,7 +284,9 @@ export async function analyzePlanImageAI(
     wallSegments,
     roomCandidates,
     openingCandidates,
-    confidence: calibratedConfidence,
+    // The bundled checkpoint is synthetic-domain only; don't misrepresent its
+    // internal softmax as a real-world accuracy score.
+    confidence: 'low',
     engine: 'semantic-ai',
     note: '已先裁切圖面留白，再以模型原生 512px 尺度分割並向量化：牆線 ' + wallSegments.length + ' 段（含斜向牆）、封閉房間 ' + roomCandidates.length + ' 個、門窗候選 ' + openingCandidates.length + ' 個。注意：這是合成平面圖模型，softmax 信心不代表真實家配圖辨識正確；目前結果只屬候選幾何，尚未通過台灣建案家配圖驗證。',
   };
