@@ -170,5 +170,65 @@ export function parseDfineDetections(
     result.rejected++;
   }
 
+  // D-FINE may split one physical wall into several adjacent detections.
+  // Join only near-collinear fragments with a small gap; never bridge room-sized
+  // distances or merge parallel walls that are visibly separate.
+  result.wallSegments = mergeDfineWallFragments(result.wallSegments);
   return result;
+}
+
+/**
+ * Merge detector fragments that lie on the same horizontal/vertical wall run.
+ * Coordinates and thickness are normalized to the source page (0..1).
+ */
+export function mergeDfineWallFragments(segments: PlanWallSegment[]): PlanWallSegment[] {
+  const mergeAxis = (axis: 'horizontal' | 'vertical'): PlanWallSegment[] => {
+    const selected = segments
+      .filter(segment => axis === 'horizontal'
+        ? Math.abs(segment.y2 - segment.y1) <= Math.abs(segment.x2 - segment.x1)
+        : Math.abs(segment.x2 - segment.x1) < Math.abs(segment.y2 - segment.y1))
+      .map(segment => {
+        const horizontal = axis === 'horizontal';
+        return {
+          start: horizontal ? Math.min(segment.x1, segment.x2) : Math.min(segment.y1, segment.y2),
+          end: horizontal ? Math.max(segment.x1, segment.x2) : Math.max(segment.y1, segment.y2),
+          center: horizontal ? (segment.y1 + segment.y2) / 2 : (segment.x1 + segment.x2) / 2,
+          thickness: Math.max(0.001, segment.thickness),
+          strength: segment.strength,
+        };
+      })
+      .sort((a, b) => a.center - b.center || a.start - b.start);
+
+    const tracks: typeof selected[] = [];
+    for (const item of selected) {
+      let track = tracks.find(group => {
+        const reference = group[group.length - 1];
+        const tolerance = Math.max(0.0015, Math.min(reference.thickness, item.thickness) * 0.7);
+        return Math.abs(reference.center - item.center) <= tolerance &&
+          item.start <= reference.end + Math.max(reference.thickness, item.thickness) * 2;
+      });
+      if (!track) {
+        track = [];
+        tracks.push(track);
+      }
+      track.push(item);
+    }
+
+    return tracks.map(track => {
+      const first = track[0];
+      const last = track.reduce((best, item) => item.end > best.end ? item : best, first);
+      const totalWeight = track.reduce((sum, item) => sum + Math.max(0.01, item.strength), 0);
+      const center = track.reduce((sum, item) => sum + item.center * Math.max(0.01, item.strength), 0) / totalWeight;
+      const thickness = track.reduce((max, item) => Math.max(max, item.thickness), 0);
+      const strength = track.reduce((sum, item) => sum + item.strength * Math.max(0.01, item.end - item.start), 0) /
+        track.reduce((sum, item) => sum + Math.max(0.01, item.end - item.start), 0);
+      return axis === 'horizontal'
+        ? { x1: first.start, y1: center, x2: last.end, y2: center, thickness, strength }
+        : { x1: center, y1: first.start, x2: center, y2: last.end, thickness, strength };
+    });
+  };
+
+  return [...mergeAxis('horizontal'), ...mergeAxis('vertical')]
+    .filter(segment => Math.hypot(segment.x2 - segment.x1, segment.y2 - segment.y1) >= 0.008)
+    .sort((a, b) => b.strength - a.strength);
 }
