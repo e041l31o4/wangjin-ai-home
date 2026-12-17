@@ -68,6 +68,7 @@ jobs:
               --out "$OUT/$MODEL.json" \
               --device cpu
           done
+          cp "$IMAGE" "$OUT/example_01.png"
 
       - name: Export all three detectors to browser-testable ONNX
         run: |
@@ -95,6 +96,17 @@ jobs:
                   assert len(item["bbox"]) == 4, item
               print(f"{name}: {len(data)} detections; labels={sorted({x['label'] for x in data})}")
           PY
+
+      - name: Set up Node for topology validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Reconstruct room polygons from real D-FINE detections
+        run: |
+          node --experimental-strip-types scripts/validate-dfine-topology.mjs \
+            dfine-validation/example_01.png \
+            dfine-validation/topology.json
 
       - name: Upload inference results
         uses: actions/upload-artifact@v4
