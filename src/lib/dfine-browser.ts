@@ -49,7 +49,7 @@ function makeTileTensor(image: HTMLImageElement, x: number, y: number, width: nu
   if (!resizedContext) throw new Error('無法建立 D-FINE 模型輸入');
   resizedContext.imageSmoothingEnabled = true;
   resizedContext.imageSmoothingQuality = 'high';
-  // Match the released model's training/inference pipeline: stretch to 640²,
+  // Match the released model's training/inference pipeline: stretch to the model's 1920² input,
   // convert RGB to float32 [0,1], and do not apply ImageNet normalization.
   resizedContext.drawImage(tile, 0, 0, MODEL_INPUT, MODEL_INPUT);
   const rgba = resizedContext.getImageData(0, 0, MODEL_INPUT, MODEL_INPUT).data;
