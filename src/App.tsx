@@ -1833,7 +1833,7 @@ export default function App() {
         </button>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>upload(e.target.files?.[0])}/>
         {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
-        {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> 正在本機掃描平面圖線條…</div>}
+        {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> <span>{notice}</span></div>}
         {analysis&&<div className="analysis-card">
           <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'已驗證':analysis.confidence==='medium'?'待確認':'尚未通過真實家配圖驗證'}</span></div>
           <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
