@@ -80,14 +80,23 @@ async function downloadModelBytes(name: ModelName, onProgress?: (message: string
   const chunks: Uint8Array[] = [];
   const preallocated = total > 0 ? new Uint8Array(total) : undefined;
   let received = 0;
+  let overflowBytes = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     if (value) {
-      if (preallocated && received + value.byteLength <= preallocated.byteLength) {
-        preallocated.set(value, received);
-      } else {
-        chunks.push(value);
+      // Content-Length can differ from the streamed byte count. Split a chunk
+      // at the preallocated boundary so no bytes are skipped or written past it.
+      let sourceOffset = 0;
+      if (preallocated && received < preallocated.byteLength) {
+        const copyLength = Math.min(value.byteLength, preallocated.byteLength - received);
+        preallocated.set(value.subarray(0, copyLength), received);
+        sourceOffset = copyLength;
+      }
+      if (sourceOffset < value.byteLength) {
+        const overflow = value.subarray(sourceOffset);
+        chunks.push(overflow);
+        overflowBytes += overflow.byteLength;
       }
       received += value.byteLength;
       const loaded = (received / 1024 / 1024).toFixed(1);
@@ -95,21 +104,18 @@ async function downloadModelBytes(name: ModelName, onProgress?: (message: string
       onProgress?.(`正在下載 D-FINE ${name.toUpperCase()} 模型 ${progress}`);
     }
   }
-  let bytes: Uint8Array;
-  if (preallocated && received === preallocated.byteLength && chunks.length === 0) {
-    bytes = preallocated;
-  } else {
-    bytes = new Uint8Array(received);
-    let offset = 0;
-    if (preallocated) {
-      const copied = Math.min(received, preallocated.byteLength);
-      bytes.set(preallocated.subarray(0, copied), 0);
-      offset = copied;
-    }
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
+  const bytes = new Uint8Array(received);
+  if (preallocated) {
+    const copied = Math.min(received, preallocated.byteLength);
+    bytes.set(preallocated.subarray(0, copied), 0);
+  }
+  let offset = preallocated ? Math.min(received, preallocated.byteLength) : 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  if (offset !== received || overflowBytes !== chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)) {
+    throw new Error(`D-FINE ${name.toUpperCase()} 模型下載資料長度不一致（${offset}/${received} bytes）`);
   }
   onProgress?.(`D-FINE ${name.toUpperCase()} 下載完成，正在載入模型…`);
   return bytes;
