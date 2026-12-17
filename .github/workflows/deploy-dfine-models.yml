@@ -1,0 +1,79 @@
+name: Deploy D-FINE browser models
+
+on:
+  workflow_run:
+    workflows: ["Validate floorplan D-FINE models"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      validation_run_id:
+        description: "Successful D-FINE validation workflow run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download validated D-FINE ONNX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: floorplan-dfine-validation
+          path: dfine-validation
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_run_id || github.event.workflow_run.id }}
+
+      - name: Install validated models into static site
+        run: |
+          mkdir -p public/models/dfine
+          cp dfine-validation/onnx/str.onnx public/models/dfine/str.onnx
+          cp dfine-validation/onnx/spa.onnx public/models/dfine/spa.onnx
+          cp dfine-validation/onnx/obj.onnx public/models/dfine/obj.onnx
+          ls -lh public/models/dfine
+          test -s public/models/dfine/str.onnx
+          test -s public/models/dfine/spa.onnx
+          test -s public/models/dfine/obj.onnx
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run geometry tests
+        run: npm run test:geometry
+
+      - name: Build production site with D-FINE models
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
