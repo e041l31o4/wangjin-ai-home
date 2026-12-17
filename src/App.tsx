@@ -610,10 +610,10 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
       // Render the complete vector wall graph, retaining diagonal and angled walls.
       const mapX=(value:number)=>THREE.MathUtils.clamp((value-planBounds.left)/(planBounds.right-planBounds.left),0,1);
       const mapZ=(value:number)=>THREE.MathUtils.clamp((value-planBounds.top)/(planBounds.bottom-planBounds.top),0,1);
-      const addWallPiece=(x1:number,z1:number,x2:number,z2:number,baseY=0,height=wallH)=>{
+      const addWallPiece=(x1:number,z1:number,x2:number,z2:number,thickness:number,baseY=0,height=wallH)=>{
         const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
         if(length<.035||height<.05)return;
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry(length,height,.13),wallMat);
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(length,height,thickness),wallMat);
         mesh.position.set((x1+x2)/2,baseY+height/2,(z1+z2)/2);
         mesh.rotation.y=Math.atan2(-dz,dx);
         mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
@@ -647,7 +647,7 @@ function Scene({ view, cameraPreset, styleMode, surfaceMode, lightingMode, ceili
         const addRange=(start:number,end:number,baseY=0,height=wallH)=>{
           if(end-start<.004)return;
           const a=pointAt(start),b=pointAt(end);
-          addWallPiece(a.x,a.z,b.x,b.z,baseY,height);
+          addWallPiece(a.x,a.z,b.x,b.z,thickness,baseY,height);
         };
         let cursor=0;
         for(const cut of cuts){
