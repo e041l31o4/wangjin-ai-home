@@ -60,14 +60,14 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/dfine-preview.log 2>&1 &
           echo $! > /tmp/dfine-vite.pid
           for attempt in $(seq 1 45); do
-            if curl --fail --silent http://127.0.0.1:4173/dfine-smoke.html -o /tmp/dfine-smoke.html; then break; fi
+            if curl --fail --silent http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html -o /tmp/dfine-smoke.html; then break; fi
             sleep 1
           done
           if [ ! -s /tmp/dfine-smoke.html ]; then
             echo "Smoke page unavailable"; cat /tmp/dfine-preview.log; find dist -maxdepth 3 -type f | head -80; exit 1
           fi
           echo "Built runtime assets:"; find dist -maxdepth 4 -type f | grep -E "ort/|dfine-smoke" | head -80
-          if ! curl --fail --silent --show-error --output /tmp/dfine-runtime.wasm http://127.0.0.1:4173/ort/ort-wasm-simd-threaded.jsep.wasm; then
+          if ! curl --fail --silent --show-error --output /tmp/dfine-runtime.wasm http://127.0.0.1:4173/wangjin-ai-home/ort/ort-wasm-simd-threaded.jsep.wasm; then
             echo "WASM URL unavailable"; cat /tmp/dfine-preview.log; find dist -maxdepth 4 -type f | head -100; curl -i http://127.0.0.1:4173/wangjin-ai-home/ort/ort-wasm-simd.jsep.wasm || true; exit 1
           fi
           MAGIC="$(head -c 4 /tmp/dfine-runtime.wasm | od -An -tx1 | tr -d ' \\n')"
