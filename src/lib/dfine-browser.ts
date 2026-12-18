@@ -29,6 +29,7 @@ function configureRuntime() {
   // The proxy worker keeps inference off the UI thread.
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
+    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', base).href,
     wasm: new URL('ort-wasm-simd-threaded.jsep.wasm', base).href,
   };
   ort.env.wasm.proxy = true;
