@@ -48,13 +48,14 @@ test('D-FINE numeric taxonomy maps rooms and fixtures without treating them as w
     { category_id: 8, bbox: [450, 100, 180, 160], score: 0.91 },
     { category_id: 23, bbox: [500, 300, 40, 50], score: 0.93 },
     { category_id: 24, bbox: [560, 300, 50, 40], score: 0.89 },
+    { category_id: 17, bbox: [650, 300, 55, 55], score: 0.87 },
   ], 1000, 800);
   assert.equal(parsed.wallSegments.length, 0);
   assert.equal(parsed.spaces.length, 2);
   assert.equal(parsed.spaces[0].label, 'bedroom');
   assert.equal(parsed.spaces[1].label, 'bathroom');
-  assert.equal(parsed.fixtures.length, 2);
-  assert.deepEqual(parsed.fixtures.map(item => item.label).sort(), ['toilet', 'washbasin']);
+  assert.equal(parsed.fixtures.length, 3);
+  assert.deepEqual(parsed.fixtures.map(item => item.label).sort(), ['outdoor_unit', 'toilet', 'washbasin']);
 });
 
 test('D-FINE rejects low-confidence and invalid detections and clips boxes to the page', () => {
