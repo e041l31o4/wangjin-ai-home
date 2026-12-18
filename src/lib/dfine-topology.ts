@@ -156,7 +156,7 @@ export function reconstructDfineRoomCandidates(
     pxPerMeter: null,
   });
 
-  return geometry.rooms.flatMap(room => {
+  const enclosedRooms = geometry.rooms.flatMap(room => {
     if (room.polygon.length < 3) return [];
     const xs = room.polygon.map(point => point[0] / width);
     const ys = room.polygon.map(point => point[1] / height);
@@ -180,5 +180,38 @@ export function reconstructDfineRoomCandidates(
       label: semanticMatch?.label ?? 'room_generic',
       polygon: room.polygon.map(([x, y]) => [x / width, y / height] as [number, number]),
     }];
-  }).sort((a, b) => b.width * b.height - a.width * a.height);
+  });
+
+  // Balconies and landscaped terraces are intentionally open to the exterior.
+  // Flood-fill marks those regions as border-connected, so they cannot appear
+  // in enclosedRooms. Preserve D-FINE's semantic balcony detections as explicit
+  // outdoor floor zones instead of silently dropping them from the 3D plan.
+  const outdoorSpaces = spaces
+    .filter(space =>
+      ['balcony', 'utility', 'outdoor_unit', 'outdoor'].includes(space.label) &&
+      space.score >= 0.35 &&
+      space.width >= 0.025 &&
+      space.height >= 0.025
+    )
+    .filter(space => !enclosedRooms.some(room => boxOverlapRatio(room, space) > 0.42))
+    .map(space => ({
+      x: space.x,
+      y: space.y,
+      width: space.width,
+      height: space.height,
+      score: Math.max(0.35, Math.min(0.82, space.score)),
+      label: space.label,
+      // D-FINE supplies a semantic bounding box, not an exact balcony CAD
+      // polygon. Keep this explicitly approximate footprint rather than omit
+      // an important open-air area or pretend it is a wall-enclosed room.
+      polygon: [
+        [space.x - space.width / 2, space.y - space.height / 2],
+        [space.x + space.width / 2, space.y - space.height / 2],
+        [space.x + space.width / 2, space.y + space.height / 2],
+        [space.x - space.width / 2, space.y + space.height / 2],
+      ] as [number, number][],
+    }));
+
+  return [...enclosedRooms, ...outdoorSpaces]
+    .sort((a, b) => b.width * b.height - a.width * a.height);
 }
