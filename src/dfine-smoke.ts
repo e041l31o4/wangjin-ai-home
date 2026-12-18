@@ -2,7 +2,7 @@ import { parseDfineDetections } from './lib/dfine-adapter';
 import { reconstructDfineRoomCandidates } from './lib/dfine-topology';
 declare global {
   interface Window {
-    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number }>; 
+    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number; rawDetections: Array<{ category_id: number; label: string; score: number; bbox: [number, number, number, number] }> }>; 
   }
 }
 
@@ -33,7 +33,7 @@ window.runDfineSmoke = async () => {
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const finish = (error?: Error, result?: { worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number }) => {
+    const finish = (error?: Error, result?: { worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number; rawDetections: Array<{ category_id: number; label: string; score: number; bbox: [number, number, number, number] }> }) => {
       if (settled) return;
       settled = true;
       worker.terminate();
@@ -64,6 +64,7 @@ window.runDfineSmoke = async () => {
           wallSegments: parsed.wallSegments.length,
           openingCandidates: parsed.openingCandidates.length,
           closedRoomPolygons: closedRooms.length,
+          rawDetections: message.detections,
         });
         writeStatus(`Real floorplan: ${message.detections.length} detections; walls ${parsed.wallSegments.length}; openings ${parsed.openingCandidates.length}; closed room polygons ${closedRooms.length}.`);
       } else {
