@@ -73,6 +73,11 @@ jobs:
           MAGIC="$(head -c 4 /tmp/dfine-runtime.wasm | od -An -tx1 | tr -d ' \\n')"
           echo "WASM magic: $MAGIC; bytes: $(wc -c < /tmp/dfine-runtime.wasm)"
           test "$MAGIC" = '0061736d'
+          curl --fail --location --silent --show-error \
+            https://huggingface.co/digitalpresso/floorplan-dfine-str/resolve/main/examples/example_01.png \
+            --output /tmp/dfine-validation-example.png
+          file /tmp/dfine-validation-example.png
+          test -s /tmp/dfine-validation-example.png
           npx playwright test tests/dfine-browser.spec.mjs --reporter=line
       - name: Configure Pages
         uses: actions/configure-pages@v5
