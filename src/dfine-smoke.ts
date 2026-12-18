@@ -26,6 +26,8 @@ window.runDfineSmoke = async () => {
   const sampleResponse = await fetch(sampleUrl);
   if (!sampleResponse.ok) throw new Error('Validation floorplan image missing: HTTP ' + sampleResponse.status);
   const bitmap = await createImageBitmap(await sampleResponse.blob());
+  const imageWidth = bitmap.width;
+  const imageHeight = bitmap.height;
   writeStatus(`Loaded real floorplan validation image: ${bitmap.width}×${bitmap.height}`);
   const worker = new Worker(new URL('./lib/dfine-inference.worker.ts', import.meta.url), { type: 'module' });
 
@@ -45,12 +47,12 @@ window.runDfineSmoke = async () => {
       } else if (message.type === 'result') {
         const wallDetections = message.detections.filter((detection: { category_id?: number }) => [1, 2, 3, 4].includes(detection.category_id ?? -1)).length;
         const roomDetections = message.detections.filter((detection: { category_id?: number }) => (detection.category_id ?? 0) >= 5 && (detection.category_id ?? 0) <= 22).length;
-        const parsed = parseDfineDetections(message.detections, bitmap.width, bitmap.height);
+        const parsed = parseDfineDetections(message.detections, imageWidth, imageHeight);
         const closedRooms = reconstructDfineRoomCandidates(
           parsed.wallSegments,
           parsed.openingCandidates,
-          bitmap.width,
-          bitmap.height,
+          imageWidth,
+          imageHeight,
           parsed.spaces,
         );
         finish(undefined, {
