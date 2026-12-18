@@ -1838,7 +1838,7 @@ export default function App() {
           <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'已驗證':analysis.confidence==='medium'?'待確認':'尚未通過真實家配圖驗證'}</span></div>
           <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
           <p>{analysis.note}</p>
-          <small>目前使用合成平面圖訓練的瀏覽器模型；這些只是候選線，不代表已正確理解台灣建案家配圖，也不應視為已驗證格局。</small>
+          <small>目前使用 D-FINE 三模型辨識牆體、門窗、空間與設備，訓練資料包含韓國建築圖、瑞士住宅圖及合成平面圖。台灣建案家配圖尚未完成專項驗證；辨識輪廓仍可能有漏抓、誤判或空間合併，不可視為施工圖。</small>
           <div className="room-candidate-panel">
             <b>自動辨識的封閉空間候選</b>
             <small>系統依牆體連通與封閉區域推估房間範圍；開放式格局、門洞相連、家具線條仍可能造成合併或誤判。</small>
