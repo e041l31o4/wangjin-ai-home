@@ -188,7 +188,7 @@ export function reconstructDfineRoomCandidates(
   // outdoor floor zones instead of silently dropping them from the 3D plan.
   const outdoorSpaces = spaces
     .filter(space =>
-      ['balcony', 'utility', 'outdoor_unit', 'outdoor'].includes(space.label) &&
+      ['balcony', 'outdoor_unit', 'outdoor'].includes(space.label) &&
       space.score >= 0.35 &&
       space.width >= 0.025 &&
       space.height >= 0.025
