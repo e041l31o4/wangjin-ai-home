@@ -91,3 +91,27 @@ test('a horizontal window symbol can be hosted on a vertical wall by box interse
   assert.equal(parsed.openingCandidates[0].axis, 'vertical');
   assert.equal(parsed.openingCandidates[0].kind, 'window');
 });
+
+test('an opening overlapping two equally plausible parallel walls stays unhosted', () => {
+  const parsed = parseDfineDetections([
+    { label: 'wall', bbox: [100, 480, 800, 10], score: 0.95 },
+    { label: 'wall', bbox: [100, 510, 800, 10], score: 0.94 },
+    // The symbol spans both walls symmetrically; the detector cannot tell
+    // which wall owns the opening, so 3D must not cut either one.
+    { label: 'door', bbox: [420, 450, 100, 100], score: 0.91 },
+  ], 1000, 1000);
+  assert.equal(parsed.wallSegments.length, 2);
+  assert.equal(parsed.openingCandidates.length, 1);
+  assert.equal(parsed.openingCandidates[0].hosted, false);
+  assert.equal(parsed.openingCandidates[0].hostWallIndex, undefined);
+});
+
+test('an opening spanning two parallel walls attaches to the nearer centreline', () => {
+  const parsed = parseDfineDetections([
+    { label: 'wall', bbox: [100, 470, 800, 10], score: 0.95 },
+    { label: 'wall', bbox: [100, 520, 800, 10], score: 0.94 },
+    { label: 'door', bbox: [420, 465, 100, 75], score: 0.91 },
+  ], 1000, 1000);
+  assert.equal(parsed.openingCandidates[0].hosted, true);
+  assert.equal(parsed.openingCandidates[0].hostWallIndex, 0);
+});
