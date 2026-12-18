@@ -51,7 +51,7 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
   );
   const sortDetections = items => [...items].sort((a, b) =>
     (a.category_id - b.category_id) ||
-    (b.score - a.score) ||
+    (Math.round(b.score * 10000) - Math.round(a.score * 10000)) ||
     (a.bbox[0] - b.bbox[0]) ||
     (a.bbox[1] - b.bbox[1]),
   );
