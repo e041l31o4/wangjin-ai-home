@@ -20,7 +20,7 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
       console.log('[browser bad response]', response.status(), response.url());
     }
   });
-  await page.goto('http://127.0.0.1:4173/wangjin-ai-home/dfine-smoke.html', { waitUntil: 'networkidle' });
+  await page.goto('http://127.0.0.1:4173/dfine-smoke.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
   const ready = await page.evaluate(() => ({
     runType: typeof window.runDfineSmoke,
