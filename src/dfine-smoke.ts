@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number }>;
+    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number; wallDetections: number; roomDetections: number }>;
   }
 }
 
@@ -20,19 +20,16 @@ window.runDfineSmoke = async () => {
   if (wasmBytes.length < 8 || wasmBytes[0] !== 0 || wasmBytes[1] !== 0x61 || wasmBytes[2] !== 0x73 || wasmBytes[3] !== 0x6d) {
     throw new Error('WASM URL returned a non-WASM response');
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = 1920;
-  canvas.height = 1920;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Unable to create smoke-test canvas');
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  const bitmap = await createImageBitmap(canvas);
+  const sampleUrl = new URL('dfine-validation-example.png', appBase);
+  const sampleResponse = await fetch(sampleUrl);
+  if (!sampleResponse.ok) throw new Error('Validation floorplan image missing: HTTP ' + sampleResponse.status);
+  const bitmap = await createImageBitmap(await sampleResponse.blob());
+  writeStatus(`Loaded real floorplan validation image: ${bitmap.width}×${bitmap.height}`);
   const worker = new Worker(new URL('./lib/dfine-inference.worker.ts', import.meta.url), { type: 'module' });
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const finish = (error?: Error, result?: { worker: string; models: number; detections: number }) => {
+    const finish = (error?: Error, result?: { worker: string; models: number; detections: number; wallDetections: number; roomDetections: number }) => {
       if (settled) return;
       settled = true;
       worker.terminate();
@@ -44,8 +41,16 @@ window.runDfineSmoke = async () => {
       if (message.type === 'progress') {
         writeStatus(message.message);
       } else if (message.type === 'result') {
-        finish(undefined, { worker: 'dedicated-module-worker', models: 3, detections: message.detections.length });
-        writeStatus(`Dedicated worker completed all three models; ${message.detections.length} detections.`);
+        const wallDetections = message.detections.filter((detection: { category_id?: number }) => [1, 2, 3, 4].includes(detection.category_id ?? -1)).length;
+        const roomDetections = message.detections.filter((detection: { category_id?: number }) => (detection.category_id ?? 0) >= 5 && (detection.category_id ?? 0) <= 22).length;
+        finish(undefined, {
+          worker: 'dedicated-module-worker',
+          models: 3,
+          detections: message.detections.length,
+          wallDetections,
+          roomDetections,
+        });
+        writeStatus(`Real floorplan inference complete: ${message.detections.length} detections; structure ${wallDetections}; rooms ${roomDetections}.`);
       } else {
         finish(new Error(message.message || 'Dedicated inference worker failed'));
       }
