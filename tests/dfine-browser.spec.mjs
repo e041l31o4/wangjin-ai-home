@@ -39,5 +39,7 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
   expect(results.detections).toBeGreaterThan(0);
   expect(results.wallDetections).toBeGreaterThan(0);
   expect(results.roomDetections).toBeGreaterThan(0);
+  expect(results.wallSegments).toBeGreaterThan(0);
+  expect(results.closedRoomPolygons).toBeGreaterThan(0);
   expect(pageErrors).toEqual([]);
 });
