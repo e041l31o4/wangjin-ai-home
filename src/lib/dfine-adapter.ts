@@ -226,7 +226,7 @@ export function attachDfineOpeningsToWalls(
       const overlap = Math.max(0, end - start);
       const projectedSpan = Math.max(0.001, Math.min(boxEnd - boxStart, wallEnd - wallStart));
       const overlapRatio = overlap / projectedSpan;
-      const tolerance = Math.max(0.008, Math.min(0.03, wall.thickness * 3 + 0.004));
+      const tolerance = Math.max(0.004, Math.min(0.012, wall.thickness * 0.75 + 0.002));
       if (perpendicularDistance > tolerance || overlapRatio < 0.2 || end - start < 0.012) continue;
       const distance = perpendicularDistance + (1 - overlapRatio) * 0.01;
       if (!best || distance < best.distance) {
