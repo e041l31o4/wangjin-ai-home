@@ -104,6 +104,12 @@ export async function analyzePlanImageDfine(
     openingCandidates: parsed.openingCandidates,
     confidence: 'low',
     engine: 'semantic-ai',
-    note: (() => {\n      const doors = parsed.openingCandidates.filter(item => item.kind === 'door');\n      const windows = parsed.openingCandidates.filter(item => item.kind === 'window');\n      const hostedDoors = doors.filter(item => item.hosted).length;\n      const hostedWindows = windows.filter(item => item.hosted).length;\n      return `D-FINE 三模型背景推論完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個；門 ${doors.length} 個（成功對應牆段 ${hostedDoors} 個）、窗 ${windows.length} 個（成功對應牆段 ${hostedWindows} 個）、設備 ${parsed.fixtures.length} 個。未能對應牆段的門窗不會被假裝成正確開口；3D 房間地板只採用牆體拓樸封閉輪廓。台灣家配圖仍須以實際圖面逐案驗證。`;\n    })(),
+    note: (() => {
+      const doors = parsed.openingCandidates.filter(item => item.kind === 'door');
+      const windows = parsed.openingCandidates.filter(item => item.kind === 'window');
+      const hostedDoors = doors.filter(item => item.hosted).length;
+      const hostedWindows = windows.filter(item => item.hosted).length;
+      return `D-FINE 三模型背景推論完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個；門 ${doors.length} 個（成功對應牆段 ${hostedDoors} 個）、窗 ${windows.length} 個（成功對應牆段 ${hostedWindows} 個）、設備 ${parsed.fixtures.length} 個。未能對應牆段的門窗不會被假裝成正確開口；3D 房間地板只採用牆體拓樸封閉輪廓。台灣家配圖仍須以實際圖面逐案驗證。`;
+    })(),
   };
 }
