@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 test('all three D-FINE ONNX models load and execute in browser WASM', async ({ page }) => {
@@ -41,5 +42,33 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
   expect(results.roomDetections).toBeGreaterThan(0);
   expect(results.wallSegments).toBeGreaterThan(0);
   expect(results.closedRoomPolygons).toBeGreaterThan(0);
+
+  // The downloaded validation artifact contains detections from the official
+  // PyTorch inference script on the exact same source image and ONNX weights.
+  // Compare every browser box against that reference, not just total counts.
+  const reference = ['str', 'spa', 'obj'].flatMap(name =>
+    JSON.parse(readFileSync(`dfine-validation/${name}.json`, 'utf8')),
+  );
+  const sortDetections = items => [...items].sort((a, b) =>
+    (a.category_id - b.category_id) ||
+    (b.score - a.score) ||
+    (a.bbox[0] - b.bbox[0]) ||
+    (a.bbox[1] - b.bbox[1]),
+  );
+  const actualSorted = sortDetections(results.rawDetections);
+  const referenceSorted = sortDetections(reference);
+  expect(actualSorted).toHaveLength(referenceSorted.length);
+  for (let i = 0; i < referenceSorted.length; i++) {
+    const actual = actualSorted[i];
+    const expected = referenceSorted[i];
+    expect(actual.category_id, `category mismatch at detection ${i}`).toBe(expected.category_id);
+    expect(Math.abs(actual.score - expected.score), `score mismatch at detection ${i}`).toBeLessThan(0.00015);
+    for (let coordinate = 0; coordinate < 4; coordinate++) {
+      expect(
+        Math.abs(actual.bbox[coordinate] - expected.bbox[coordinate]),
+        `bbox mismatch at detection ${i}, coordinate ${coordinate}`,
+      ).toBeLessThan(0.1);
+    }
+  }
   expect(pageErrors).toEqual([]);
 });
