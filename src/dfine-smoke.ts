@@ -23,7 +23,10 @@ window.runDfineSmoke = async () => {
     throw new Error('WASM URL returned a non-WASM response');
   }
   ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmPaths = { wasm: wasmUrl };
+  ort.env.wasm.wasmPaths = {
+    mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', runtimeBase).href,
+    wasm: wasmUrl,
+  };
   ort.env.wasm.proxy = true;
   const results = [];
   for (const name of ['str', 'spa', 'obj']) {
