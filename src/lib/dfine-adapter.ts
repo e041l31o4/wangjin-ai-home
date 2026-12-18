@@ -208,6 +208,7 @@ export function attachDfineOpeningsToWalls(
     }
 
     let best: { index: number; axis: 'horizontal' | 'vertical'; position: number; start: number; end: number; distance: number; overlap: number } | undefined;
+    let runnerUpDistance = Number.POSITIVE_INFINITY;
     for (let index = 0; index < walls.length; index++) {
       const wall = walls[index];
       const horizontal = Math.abs(wall.y2 - wall.y1) <= Math.abs(wall.x2 - wall.x1);
@@ -228,16 +229,30 @@ export function attachDfineOpeningsToWalls(
       const overlapRatio = overlap / projectedSpan;
       const tolerance = Math.max(0.004, Math.min(0.012, wall.thickness * 0.75 + 0.002));
       if (perpendicularDistance > tolerance || overlapRatio < 0.2 || end - start < 0.012) continue;
-      const distance = perpendicularDistance + (1 - overlapRatio) * 0.01;
+      // Prefer a wall centreline near the centre of the detected symbol.
+      // Merely touching the symbol's bounding box is not enough: a large door
+      // box can overlap two parallel walls, and choosing the first one would
+      // cut the wrong wall in 3D.
+      const boxCenterPerpendicular = horizontal
+        ? (box.top + box.bottom) / 2
+        : (box.left + box.right) / 2;
+      const centerOffset = Math.abs(position - boxCenterPerpendicular);
+      const distance = centerOffset + (1 - overlapRatio) * 0.01;
       if (!best || distance < best.distance) {
+        if (best) runnerUpDistance = Math.min(runnerUpDistance, best.distance);
         best = {
           index, axis: horizontal ? 'horizontal' : 'vertical',
           position, start, end, distance, overlap: overlapRatio,
         };
+      } else {
+        runnerUpDistance = Math.min(runnerUpDistance, distance);
       }
     }
 
-    return best
+    // If two wall runs are effectively equally plausible, preserve the
+    // candidate as unhosted instead of silently cutting an arbitrary wall.
+    const ambiguous = !!best && runnerUpDistance - best.distance < 0.0015;
+    return best && !ambiguous
       ? {
           ...opening,
           axis: best.axis,
