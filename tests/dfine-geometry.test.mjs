@@ -68,3 +68,26 @@ test('D-FINE rejects low-confidence and invalid detections and clips boxes to th
   assert.ok(parsed.wallSegments[0].x2 <= 1);
   assert.equal(parsed.rejected, 2);
 });
+
+test('a vertical door symbol can be hosted on a horizontal wall by box intersection', () => {
+  const parsed = parseDfineDetections([
+    { label: 'wall', bbox: [100, 500, 800, 20], score: 0.95 },
+    // Tall door-leaf box crosses the horizontal wall; its own orientation
+    // must not force the resulting opening to be vertical.
+    { label: 'door', bbox: [430, 460, 28, 100], score: 0.91 },
+  ], 1000, 1000);
+  assert.equal(parsed.openingCandidates[0].hosted, true);
+  assert.equal(parsed.openingCandidates[0].axis, 'horizontal');
+  assert.equal(parsed.openingCandidates[0].hostWallIndex, 0);
+  assert.ok(parsed.openingCandidates[0].end > parsed.openingCandidates[0].start);
+});
+
+test('a horizontal window symbol can be hosted on a vertical wall by box intersection', () => {
+  const parsed = parseDfineDetections([
+    { label: 'wall', bbox: [300, 100, 20, 800], score: 0.95 },
+    { label: 'window', bbox: [260, 430, 100, 28], score: 0.9 },
+  ], 1000, 1000);
+  assert.equal(parsed.openingCandidates[0].hosted, true);
+  assert.equal(parsed.openingCandidates[0].axis, 'vertical');
+  assert.equal(parsed.openingCandidates[0].kind, 'window');
+});
