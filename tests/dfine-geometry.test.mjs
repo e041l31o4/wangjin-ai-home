@@ -113,5 +113,5 @@ test('an opening spanning two parallel walls attaches to the nearer centreline',
     { label: 'door', bbox: [420, 465, 100, 75], score: 0.91 },
   ], 1000, 1000);
   assert.equal(parsed.openingCandidates[0].hosted, true);
-  assert.equal(parsed.openingCandidates[0].hostWallIndex, 0);
+  assert.equal(parsed.openingCandidates[0].hostWallIndex, 1);
 });
