@@ -39,13 +39,17 @@ export function createDfineTiles(
   const step = Math.max(1, Math.floor(tileSize * (1 - overlap)));
   const starts = (length: number) => {
     if (length <= tileSize) return [0];
-    const count = Math.ceil((length - tileSize) / step) + 1;
+    // Match the released floorplan-global inference script exactly:
+    // regular stride positions first, then append the final edge-aligned crop.
+    // Do not redistribute tiles evenly; that changes the model's trained
+    // crop locations on wide/tall drawings.
+    const positions: number[] = [];
+    for (let start = 0; start <= length - tileSize; start += step) {
+      positions.push(start);
+    }
     const finalStart = length - tileSize;
-    // Evenly distribute tiles so the final edge does not create a tiny last
-    // step and a triple-overlap hotspot.
-    return Array.from({ length: count }, (_, index) =>
-      Math.round((finalStart * index) / (count - 1)),
-    );
+    if (positions[positions.length - 1] !== finalStart) positions.push(finalStart);
+    return positions;
   };
 
   const tiles: DfineTile[] = [];
