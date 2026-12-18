@@ -162,7 +162,7 @@ export function parseDfineDetections(
       continue;
     }
 
-    if (['toilet', 'washbasin', 'bathtub', 'sink', 'stove'].includes(label)) {
+    if (['toilet', 'washbasin', 'bathtub', 'sink', 'stove', 'outdoor_unit'].includes(label)) {
       result.fixtures.push({ label, score: detection.score, x: centerX, y: centerY, width, height });
       continue;
     }
