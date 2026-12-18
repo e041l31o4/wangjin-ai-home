@@ -13,6 +13,14 @@ test('1920px D-FINE tiles cover the complete source image with overlap', () => {
   }
 });
 
+
+test('tile starts exactly match the released D-FINE inference stride and final-edge rule', () => {
+  const tiles = createDfineTiles(4000, 1920);
+  assert.deepEqual(tiles.map(t => t.x), [0, 1440, 2080]);
+  assert.deepEqual(tiles.map(t => t.y), [0, 0, 0]);
+  assert.equal(tiles[2].x + tiles[2].width, 4000);
+});
+
 test('tile detections are translated back to page pixels and duplicate overlap boxes are suppressed', () => {
   const tiles = createDfineTiles(3000, 1000);
   const left = tiles[0];
