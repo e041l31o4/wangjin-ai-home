@@ -1,4 +1,4 @@
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/wasm';
 import { createDfineTiles, mergeDfineTileDetections, type DfineTileDetection } from './dfine-tiling';
 import { parseDfineDetections } from './dfine-adapter';
 import { reconstructDfineRoomCandidates } from './dfine-topology';
