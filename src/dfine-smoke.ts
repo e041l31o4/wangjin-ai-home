@@ -1,6 +1,8 @@
+import { parseDfineDetections } from './lib/dfine-adapter';
+import { reconstructDfineRoomCandidates } from './lib/dfine-topology';
 declare global {
   interface Window {
-    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number; wallDetections: number; roomDetections: number }>;
+    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number }>; 
   }
 }
 
@@ -29,7 +31,7 @@ window.runDfineSmoke = async () => {
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const finish = (error?: Error, result?: { worker: string; models: number; detections: number; wallDetections: number; roomDetections: number }) => {
+    const finish = (error?: Error, result?: { worker: string; models: number; detections: number; wallDetections: number; roomDetections: number; wallSegments: number; openingCandidates: number; closedRoomPolygons: number }) => {
       if (settled) return;
       settled = true;
       worker.terminate();
@@ -43,14 +45,25 @@ window.runDfineSmoke = async () => {
       } else if (message.type === 'result') {
         const wallDetections = message.detections.filter((detection: { category_id?: number }) => [1, 2, 3, 4].includes(detection.category_id ?? -1)).length;
         const roomDetections = message.detections.filter((detection: { category_id?: number }) => (detection.category_id ?? 0) >= 5 && (detection.category_id ?? 0) <= 22).length;
+        const parsed = parseDfineDetections(message.detections, bitmap.width, bitmap.height);
+        const closedRooms = reconstructDfineRoomCandidates(
+          parsed.wallSegments,
+          parsed.openingCandidates,
+          bitmap.width,
+          bitmap.height,
+          parsed.spaces,
+        );
         finish(undefined, {
           worker: 'dedicated-module-worker',
           models: 3,
           detections: message.detections.length,
           wallDetections,
           roomDetections,
+          wallSegments: parsed.wallSegments.length,
+          openingCandidates: parsed.openingCandidates.length,
+          closedRoomPolygons: closedRooms.length,
         });
-        writeStatus(`Real floorplan inference complete: ${message.detections.length} detections; structure ${wallDetections}; rooms ${roomDetections}.`);
+        writeStatus(`Real floorplan: ${message.detections.length} detections; walls ${parsed.wallSegments.length}; openings ${parsed.openingCandidates.length}; closed room polygons ${closedRooms.length}.`);
       } else {
         finish(new Error(message.message || 'Dedicated inference worker failed'));
       }
