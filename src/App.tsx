@@ -123,9 +123,11 @@ function buildAutomaticRooms(analysis:PlanAnalysis,roomWidth:number,roomDepth:nu
         const overlapWidth=Math.max(0,Math.min(candidate.x+candidate.width/2,existing.x+existing.width/2)-Math.max(candidate.x-candidate.width/2,existing.x-existing.width/2));
         const overlapHeight=Math.max(0,Math.min(candidate.y+candidate.height/2,existing.y+existing.height/2)-Math.max(candidate.y-candidate.height/2,existing.y-existing.height/2));
         const overlap=overlapWidth*overlapHeight;
-        const smaller=Math.min(area,Math.max(.000001,existing.width*existing.height));
         const union=area+existing.width*existing.height-overlap;
-        return overlap/smaller>.86||overlap/Math.max(.000001,union)>.72;
+        // Suppress near-identical detector boxes only. A broad living-area or
+        // generic-space box may contain a smaller bedroom/balcony detection;
+        // containment alone is not evidence that the smaller space is a duplicate.
+        return overlap/Math.max(.000001,union)>.78;
       });
     })
     .slice(0,12);
