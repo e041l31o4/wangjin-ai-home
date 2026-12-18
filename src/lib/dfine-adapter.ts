@@ -156,7 +156,7 @@ export function parseDfineDetections(
     if ([
       'living', 'bedroom', 'kitchen', 'bathroom', 'balcony', 'entry',
       'closet', 'corridor', 'dining', 'utility', 'storage', 'multipurpose',
-      'outdoor_unit', 'stairs', 'elevator', 'elevator_hall', 'outdoor', 'room_generic',
+      'stairs', 'elevator', 'elevator_hall', 'outdoor', 'room_generic',
     ].includes(label)) {
       result.spaces.push({ label, score: detection.score, x: centerX, y: centerY, width, height });
       continue;
