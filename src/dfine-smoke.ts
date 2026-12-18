@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    runDfineSmoke: () => Promise<Array<{ model: string; labels: number; boxes: number; scores: number }>>;
+    runDfineSmoke: () => Promise<{ worker: string; models: number; detections: number }>;
   }
 }
 
@@ -10,29 +10,9 @@ const writeStatus = (message: string) => {
   console.log('[D-FINE smoke]', message);
 };
 
-function runInDedicatedWorker(
-  model: 'str' | 'spa' | 'obj',
-  modelUrl: string,
-  runtimeBase: string,
-): Promise<{ model: string; labels: number; boxes: number; scores: number }> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./dfine-worker-smoke.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = event => {
-      worker.terminate();
-      if (event.data?.ok) resolve(event.data.result);
-      else reject(new Error(event.data?.error ?? 'Dedicated inference worker failed'));
-    };
-    worker.onerror = event => {
-      worker.terminate();
-      reject(new Error(event.message || 'Dedicated inference worker crashed'));
-    };
-    worker.postMessage({ model, modelUrl, runtimeBase });
-  });
-}
-
 window.runDfineSmoke = async () => {
   const appBase = new URL('./', document.baseURI);
-  const runtimeBase = new URL('ort/', appBase).href;
+  const runtimeBase = new URL('ort/', appBase);
   const wasmUrl = new URL('ort-wasm-simd-threaded.jsep.wasm', runtimeBase).href;
   const wasmProbe = await fetch(wasmUrl);
   if (!wasmProbe.ok) throw new Error('WASM binary missing: HTTP ' + wasmProbe.status + ' ' + wasmUrl);
@@ -40,17 +20,44 @@ window.runDfineSmoke = async () => {
   if (wasmBytes.length < 8 || wasmBytes[0] !== 0 || wasmBytes[1] !== 0x61 || wasmBytes[2] !== 0x73 || wasmBytes[3] !== 0x6d) {
     throw new Error('WASM URL returned a non-WASM response');
   }
-  const results = [];
-  for (const name of ['str', 'spa', 'obj'] as const) {
-    writeStatus(`Loading ${name.toUpperCase()} model in dedicated worker…`);
-    const modelUrl = new URL(`models/dfine/${name}.onnx`, appBase).href;
-    const result = await runInDedicatedWorker(name, modelUrl, runtimeBase);
-    if (!result.labels || !result.boxes || !result.scores) throw new Error(name + ': missing inference outputs');
-    results.push(result);
-    writeStatus(`${name.toUpperCase()} dedicated-worker inference complete`);
-  }
-  writeStatus('All three D-FINE models passed dedicated-worker WASM inference.');
-  return results;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1920;
+  canvas.height = 1920;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Unable to create smoke-test canvas');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const bitmap = await createImageBitmap(canvas);
+  const worker = new Worker(new URL('./lib/dfine-inference.worker.ts', import.meta.url), { type: 'module' });
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error, result?: { worker: string; models: number; detections: number }) => {
+      if (settled) return;
+      settled = true;
+      worker.terminate();
+      if (error) reject(error);
+      else resolve(result!);
+    };
+    worker.onmessage = event => {
+      const message = event.data;
+      if (message.type === 'progress') {
+        writeStatus(message.message);
+      } else if (message.type === 'result') {
+        finish(undefined, { worker: 'dedicated-module-worker', models: 3, detections: message.detections.length });
+        writeStatus(`Dedicated worker completed all three models; ${message.detections.length} detections.`);
+      } else {
+        finish(new Error(message.message || 'Dedicated inference worker failed'));
+      }
+    };
+    worker.onerror = event => finish(new Error(event.message || 'Dedicated inference worker crashed'));
+    worker.onmessageerror = () => finish(new Error('Dedicated inference worker message could not be decoded'));
+    worker.postMessage({
+      bitmap,
+      runtimeBase: runtimeBase.href,
+      modelBase: new URL('models/dfine/', appBase).href,
+    }, [bitmap]);
+  });
 };
 
-writeStatus('Dedicated-worker test module ready.');
+writeStatus('Production inference-worker test module ready.');
