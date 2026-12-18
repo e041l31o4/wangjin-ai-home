@@ -27,7 +27,8 @@ window.runDfineSmoke = async () => {
     mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', runtimeBase).href,
     wasm: wasmUrl,
   };
-  ort.env.wasm.proxy = true;
+  // Diagnostic only: run in the smoke page thread to isolate the built-in proxy worker failure.
+  ort.env.wasm.proxy = false;
   const results = [];
   for (const name of ['str', 'spa', 'obj']) {
     writeStatus(`Loading ${name.toUpperCase()} model…`);
