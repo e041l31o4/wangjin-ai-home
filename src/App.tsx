@@ -1836,7 +1836,7 @@ export default function App() {
         {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> <span>{notice}</span></div>}
         {analysis&&<div className="analysis-card">
           <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'已驗證':analysis.confidence==='medium'?'待確認':'尚未通過真實家配圖驗證'}</span></div>
-          <div className="analysis-stats"><span><b>{analysis.lines.length}</b> 組候選線</span><span>{analysis.width} × {analysis.height} px</span></div>
+          <div className="analysis-stats"><span><b>{analysis.wallSegments?.length??0}</b> 段辨識牆體</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='door').length}</b> 個門候選</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='window').length}</b> 個窗候選</span><span><b>{analysis.openingCandidates.filter(item=>item.hosted===true).length}</b> 個已對應牆體</span><span>{analysis.width} × {analysis.height} px</span></div>
           <p>{analysis.note}</p>
           <small>目前使用 D-FINE 三模型辨識牆體、門窗、空間與設備，訓練資料包含韓國建築圖、瑞士住宅圖及合成平面圖。台灣建案家配圖尚未完成專項驗證；辨識輪廓仍可能有漏抓、誤判或空間合併，不可視為施工圖。</small>
           <div className="room-candidate-panel">
