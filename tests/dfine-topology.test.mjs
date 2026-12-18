@@ -65,3 +65,18 @@ test('semantic balcony remains a separate outdoor floor zone beside the enclosed
   assert.equal(balcony.polygon?.length, 4);
   assert.ok(balcony.x < 0.2);
 });
+
+test('utility room remains an enclosed interior room, not an outdoor zone', () => {
+  const rooms = reconstructDfineRoomCandidates(
+    outerWalls.slice(0, 4),
+    [],
+    400,
+    300,
+    [
+      { label: 'utility', score: 0.93, x: 0.5, y: 0.5, width: 0.8, height: 0.8 },
+    ],
+  );
+  assert.equal(rooms.length, 1);
+  assert.equal(rooms[0].label, 'utility');
+  assert.ok((rooms[0].polygon?.length ?? 0) >= 4);
+});
