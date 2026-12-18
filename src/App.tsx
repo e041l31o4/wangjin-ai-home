@@ -1835,7 +1835,7 @@ export default function App() {
         {fileName&&<div className="file-meta"><FileImage size={14}/><span>{fileName}</span></div>}
         {analyzing&&<div className="analysis-card"><span className="analysis-pulse"/> <span>{notice}</span></div>}
         {analysis&&<div className="analysis-card">
-          <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'已驗證':analysis.confidence==='medium'?'待確認':'尚未通過真實家配圖驗證'}</span></div>
+          <div className="analysis-head"><b>本機圖面分析</b><span className={'confidence confidence-'+analysis.confidence}>{analysis.confidence==='high'?'高信心候選':analysis.confidence==='medium'?'中信心候選':'低信心候選'}</span></div>
           <div className="analysis-stats"><span><b>{analysis.wallSegments?.length??0}</b> 段辨識牆體</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='door').length}</b> 個門候選</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='window').length}</b> 個窗候選</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='door'&&item.hosted===true).length}</b> 門已對應牆體</span><span><b>{analysis.openingCandidates.filter(item=>item.kind==='window'&&item.hosted===true).length}</b> 窗已對應牆體</span><span><b>{analysis.openingCandidates.filter(item=>item.hosted!==true).length}</b> 個尚未對應</span><span>{analysis.width} × {analysis.height} px</span></div>
           <p>{analysis.note}</p>
           <small>目前使用 D-FINE 三模型辨識牆體、門窗、空間與設備，訓練資料包含韓國建築圖、瑞士住宅圖及合成平面圖。台灣建案家配圖尚未完成專項驗證；辨識輪廓仍可能有漏抓、誤判或空間合併，不可視為施工圖。</small>
@@ -2033,7 +2033,7 @@ export default function App() {
           {!imageUrl&&<div className="empty-overlay"><div className="empty-symbol"><Camera size={30}/></div><b>你的空間，從一張家配圖開始</b><p>先上傳平面配置圖，建立你的第一個 3D 空間。</p><button onClick={()=>fileRef.current?.click()}><Upload size={16}/> 上傳家配圖</button></div>}
         </div>
         <div className="bottom-info"><span><i className="info-dot"/> {notice}</span><span className="model-status">MODEL 0.1.0 · LOCAL RENDER</span></div>
-        <div className="disclaimer">※ 已採用線段會依圖片相對位置投影成概念牆體；目前尚未辨識真實比例、門窗、牆厚及結構，請勿作為施工依據。</div>
+        <div className="disclaimer">※ 牆體與門窗依 AI 偵測候選重建；未能對應牆體的門窗不會切出開口。圖面比例、牆厚與結構仍非精密測量，請勿作為施工依據。</div>
       </section>
     </section>
     <footer><span>© 2026 WANGJIN AI HOME</span><span>BUILT FOR SPATIAL STORYTELLING</span></footer>
