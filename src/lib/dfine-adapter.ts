@@ -143,11 +143,11 @@ export function parseDfineDetections(
       const opening: PlanOpeningCandidate = horizontal
         ? {
             axis: 'horizontal', position: centerY, start: left, end: right,
-            gap: width, score: detection.score, side: null, kind: label,
+            gap: width, boxWidth: width, boxHeight: height, score: detection.score, side: null, kind: label,
           }
         : {
             axis: 'vertical', position: centerX, start: top, end: bottom,
-            gap: height, score: detection.score, side: null, kind: label,
+            gap: height, boxWidth: width, boxHeight: height, score: detection.score, side: null, kind: label,
           };
       result.openingCandidates.push(opening);
       continue;
@@ -191,9 +191,21 @@ export function attachDfineOpeningsToWalls(
     // A detector box describes the door leaf / window symbol, not necessarily
     // the orientation of the wall it belongs to. Reconstruct its full rectangle
     // and test it against both horizontal and vertical wall runs.
-    const box = opening.axis === 'horizontal'
-      ? { left: opening.start, right: opening.end, top: opening.position - opening.gap / 2, bottom: opening.position + opening.gap / 2 }
-      : { left: opening.position - opening.gap / 2, right: opening.position + opening.gap / 2, top: opening.start, bottom: opening.end };
+    const boxWidth = opening.boxWidth ?? (opening.axis === 'horizontal' ? opening.gap : Math.min(opening.gap, 0.025));
+    const boxHeight = opening.boxHeight ?? (opening.axis === 'vertical' ? opening.gap : Math.min(opening.gap, 0.025));
+    const box = {
+      left: opening.position - (opening.axis === 'vertical' ? boxWidth : (opening.end - opening.start)) / 2,
+      right: opening.position + (opening.axis === 'vertical' ? boxWidth : (opening.end - opening.start)) / 2,
+      top: opening.position - (opening.axis === 'horizontal' ? boxHeight : (opening.end - opening.start)) / 2,
+      bottom: opening.position + (opening.axis === 'horizontal' ? boxHeight : (opening.end - opening.start)) / 2,
+    };
+    if (opening.axis === 'horizontal') {
+      box.left = opening.start;
+      box.right = opening.end;
+    } else {
+      box.top = opening.start;
+      box.bottom = opening.end;
+    }
 
     let best: { index: number; axis: 'horizontal' | 'vertical'; position: number; start: number; end: number; distance: number; overlap: number } | undefined;
     for (let index = 0; index < walls.length; index++) {
