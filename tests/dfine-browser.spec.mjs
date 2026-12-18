@@ -20,6 +20,9 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
       console.log('[browser bad response]', response.status(), response.url());
     }
   });
+  await page.route('**/dfine-validation-example.png', route =>
+    route.fulfill({ path: '/tmp/dfine-validation-example.png', contentType: 'image/png' }),
+  );
   await page.goto('http://127.0.0.1:4173/dfine-smoke.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
   const ready = await page.evaluate(() => ({
@@ -33,6 +36,8 @@ test('all three D-FINE ONNX models load and execute in browser WASM', async ({ p
   const results = await page.evaluate(() => window.runDfineSmoke());
   expect(results.models).toBe(3);
   expect(results.worker).toBe('dedicated-module-worker');
-  expect(results.detections).toBeGreaterThanOrEqual(0);
+  expect(results.detections).toBeGreaterThan(0);
+  expect(results.wallDetections).toBeGreaterThan(0);
+  expect(results.roomDetections).toBeGreaterThan(0);
   expect(pageErrors).toEqual([]);
 });
