@@ -1,5 +1,5 @@
 import * as ort from 'onnxruntime-web/wasm';
-import { createDfineTiles, mergeDfineTileDetections, type DfineTileDetection } from './lib/dfine-tiling';
+import { createDfineTiles, mergeDfineTileDetections, type DfineTileDetection } from './dfine-tiling';
 
 const MODEL_INPUT = 1920;
 const MODEL_NAMES = ['str', 'spa', 'obj'] as const;
