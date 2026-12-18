@@ -188,31 +188,54 @@ export function attachDfineOpeningsToWalls(
   walls: PlanWallSegment[],
 ): PlanOpeningCandidate[] {
   return openings.map(opening => {
-    const horizontal = opening.axis === 'horizontal';
-    let bestIndex = -1;
-    let bestPosition = opening.position;
-    let bestDistance = Number.POSITIVE_INFINITY;
+    // A detector box describes the door leaf / window symbol, not necessarily
+    // the orientation of the wall it belongs to. Reconstruct its full rectangle
+    // and test it against both horizontal and vertical wall runs.
+    const box = opening.axis === 'horizontal'
+      ? { left: opening.start, right: opening.end, top: opening.position - opening.gap / 2, bottom: opening.position + opening.gap / 2 }
+      : { left: opening.position - opening.gap / 2, right: opening.position + opening.gap / 2, top: opening.start, bottom: opening.end };
+
+    let best: { index: number; axis: 'horizontal' | 'vertical'; position: number; start: number; end: number; distance: number; overlap: number } | undefined;
     for (let index = 0; index < walls.length; index++) {
       const wall = walls[index];
-      const wallHorizontal = Math.abs(wall.y2 - wall.y1) <= Math.abs(wall.x2 - wall.x1);
-      if (wallHorizontal !== horizontal) continue;
+      const horizontal = Math.abs(wall.y2 - wall.y1) <= Math.abs(wall.x2 - wall.x1);
       const position = horizontal ? (wall.y1 + wall.y2) / 2 : (wall.x1 + wall.x2) / 2;
       const wallStart = horizontal ? Math.min(wall.x1, wall.x2) : Math.min(wall.y1, wall.y2);
       const wallEnd = horizontal ? Math.max(wall.x1, wall.x2) : Math.max(wall.y1, wall.y2);
-      const overlap = Math.max(0, Math.min(opening.end, wallEnd) - Math.max(opening.start, wallStart));
-      const intervalGap = Math.max(0, Math.max(wallStart - opening.end, opening.start - wallEnd));
-      const distance = Math.abs(position - opening.position);
-      const lineTolerance = Math.max(0.006, Math.min(0.025, wall.thickness * 2.5));
-      const intervalTolerance = Math.max(0.008, opening.gap * 0.25);
-      if (distance > lineTolerance || (overlap < opening.gap * 0.2 && intervalGap > intervalTolerance)) continue;
-      if (distance < bestDistance) {
-        bestIndex = index;
-        bestPosition = position;
-        bestDistance = distance;
+      const boxStart = horizontal ? box.left : box.top;
+      const boxEnd = horizontal ? box.right : box.bottom;
+      const perpendicularMin = horizontal ? box.top : box.left;
+      const perpendicularMax = horizontal ? box.bottom : box.right;
+      const perpendicularDistance = position < perpendicularMin
+        ? perpendicularMin - position
+        : position > perpendicularMax ? position - perpendicularMax : 0;
+      const start = Math.max(wallStart, boxStart);
+      const end = Math.min(wallEnd, boxEnd);
+      const overlap = Math.max(0, end - start);
+      const projectedSpan = Math.max(0.001, Math.min(boxEnd - boxStart, wallEnd - wallStart));
+      const overlapRatio = overlap / projectedSpan;
+      const tolerance = Math.max(0.008, Math.min(0.03, wall.thickness * 3 + 0.004));
+      if (perpendicularDistance > tolerance || overlapRatio < 0.2 || end - start < 0.012) continue;
+      const distance = perpendicularDistance + (1 - overlapRatio) * 0.01;
+      if (!best || distance < best.distance) {
+        best = {
+          index, axis: horizontal ? 'horizontal' : 'vertical',
+          position, start, end, distance, overlap: overlapRatio,
+        };
       }
     }
-    return bestIndex >= 0
-      ? { ...opening, position: bestPosition, hosted: true, hostWallIndex: bestIndex }
+
+    return best
+      ? {
+          ...opening,
+          axis: best.axis,
+          position: best.position,
+          start: best.start,
+          end: best.end,
+          gap: best.end - best.start,
+          hosted: true,
+          hostWallIndex: best.index,
+        }
       : { ...opening, hosted: false };
   });
 }
