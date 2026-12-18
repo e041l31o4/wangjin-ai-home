@@ -104,6 +104,6 @@ export async function analyzePlanImageDfine(
     openingCandidates: parsed.openingCandidates,
     confidence: 'low',
     engine: 'semantic-ai',
-    note: `D-FINE 三模型背景推論完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個、門窗候選 ${parsed.openingCandidates.length} 個、設備 ${parsed.fixtures.length} 個。3D 房間地板只採用牆體拓樸封閉輪廓；未能封閉的空間不以矩形框假造地板。台灣建案家配圖仍需實圖驗證。`,
+    note: (() => {\n      const doors = parsed.openingCandidates.filter(item => item.kind === 'door');\n      const windows = parsed.openingCandidates.filter(item => item.kind === 'window');\n      const hostedDoors = doors.filter(item => item.hosted).length;\n      const hostedWindows = windows.filter(item => item.hosted).length;\n      return `D-FINE 三模型背景推論完成：牆線 ${wallSegments.length} 段、封閉房間輪廓 ${polygonRooms.length} 個、語意空間框 ${parsed.spaces.length} 個；門 ${doors.length} 個（成功對應牆段 ${hostedDoors} 個）、窗 ${windows.length} 個（成功對應牆段 ${hostedWindows} 個）、設備 ${parsed.fixtures.length} 個。未能對應牆段的門窗不會被假裝成正確開口；3D 房間地板只採用牆體拓樸封閉輪廓。台灣家配圖仍須以實際圖面逐案驗證。`;\n    })(),
   };
 }
