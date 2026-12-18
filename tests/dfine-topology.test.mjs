@@ -47,3 +47,21 @@ test('open or incomplete wall graphs return no invented room polygons', () => {
   );
   assert.equal(rooms.length, 0);
 });
+
+test('semantic balcony remains a separate outdoor floor zone beside the enclosed plan', () => {
+  const rooms = reconstructDfineRoomCandidates(
+    outerWalls.slice(0, 4),
+    [],
+    400,
+    300,
+    [
+      { label: 'balcony', score: 0.91, x: 0.055, y: 0.5, width: 0.13, height: 0.28 },
+    ],
+  );
+  assert.ok(rooms.some(room => room.label === 'balcony'));
+  assert.ok(rooms.some(room => room.label === 'room_generic'));
+  const balcony = rooms.find(room => room.label === 'balcony');
+  assert.ok(balcony);
+  assert.equal(balcony.polygon?.length, 4);
+  assert.ok(balcony.x < 0.2);
+});
